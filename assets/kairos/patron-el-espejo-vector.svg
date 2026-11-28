@@ -1,0 +1,14 @@
+<svg width="960" height="240" viewBox="0 0 960 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="p-espejo" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#FFB500"/>
+      <rect x="0" y="0" width="16" height="16" fill="#00936D"/>
+      <rect x="32" y="0" width="16" height="16" fill="#00936D"/>
+      <rect x="48" y="16" width="16" height="16" fill="#00936D"/>
+      <rect x="0" y="32" width="16" height="16" fill="#00936D"/>
+      <rect x="32" y="32" width="16" height="16" fill="#00936D"/>
+      <rect x="16" y="48" width="16" height="16" fill="#00936D"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="240" fill="url(#p-espejo)"/>
+</svg>

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Speech from 'expo-speech';
 
-import InicioFamilia from '../src/app/familia/index';
+import InicioFamilia from '../src/app/familia/tareas';
 import { CrearPractica } from '../src/components/CrearPractica';
 
 // Prueba de aceptación de la UT 1406 "Leer en voz alta las instrucciones de una práctica" (Worki).

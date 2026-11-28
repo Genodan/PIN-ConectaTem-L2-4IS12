@@ -1,0 +1,10 @@
+<svg width="960" height="240" viewBox="0 0 960 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="p-intencion" width="48" height="144" patternUnits="userSpaceOnUse">
+      <rect width="48" height="144" fill="#8EBFE8"/>
+      <rect x="24" y="0" width="18" height="72" fill="#FFB500"/>
+      <rect x="0" y="72" width="18" height="72" fill="#FFB500"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="240" fill="url(#p-intencion)"/>
+</svg>

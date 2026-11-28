@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import InicioFamilia from '../src/app/familia/index';
+import InicioFamilia from '../src/app/familia/tareas';
 
 // La familia no ve el feedback de la terapeuta hasta que ella lo envía (UT 1353): mientras la práctica está
 // «Enviada», la fila de feedback es un borrador (audio ya transcrito pero sin enviar) y no se muestra.

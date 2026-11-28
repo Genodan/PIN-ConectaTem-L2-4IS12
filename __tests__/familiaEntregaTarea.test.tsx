@@ -2,7 +2,7 @@ import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import InicioFamilia from '../src/app/familia/index';
+import InicioFamilia from '../src/app/familia/tareas';
 import { obtenerTodosLosPacientes, obtenerTareasPendientes, enviarPractica } from '../src/services/tareasService';
 import { obtenerPracticasDelPaciente } from '../src/services/panelFamiliaService';
 

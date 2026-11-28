@@ -1,0 +1,10 @@
+<svg width="960" height="240" viewBox="0 0 960 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="p-calma" width="88" height="88" patternUnits="userSpaceOnUse">
+      <rect width="88" height="88" fill="#FFB500"/>
+      <path d="M0 24 A24 24 0 0 1 24 0 H44 V20 A24 24 0 0 1 20 44 H0 Z" fill="#FC6E48"/>
+      <path d="M44 68 A24 24 0 0 1 68 44 H88 V64 A24 24 0 0 1 64 88 H44 Z" fill="#FC6E48"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="240" fill="url(#p-calma)"/>
+</svg>

@@ -1,25 +1,46 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { colores, textos } from '../../tema/kairos';
 
-// Cabecera de la nueva interfaz (Figma: «Cabecera Terapeuta»): logo, «Espacio terapeuta», nombre y campana.
-export const CabeceraTerapeuta = ({ nombre }: { nombre: string | null }) => (
-  <View style={styles.cabecera}>
-    <Image
-      source={require('../../../assets/kairos/logo-cabecera.png')}
-      style={styles.logo}
-      contentFit="contain"
-      accessibilityLabel="KAIRÓS"
-    />
-    <Text style={[textos.cuerpo, styles.espacio]}>Espacio terapeuta</Text>
-    {nombre ? <Text style={textos.cuerpo}>{nombre}</Text> : null}
-    {/* Campana de avisos: de momento solo visual (los mensajes se dejan para más adelante) */}
-    <View style={styles.campana}>
-      <Image source={require('../../../assets/kairos/campana.svg')} style={styles.iconoCampana} contentFit="contain" />
+// Cabecera de la nueva interfaz (Figma: «Cabecera Terapeuta»): logo (lleva al inicio de la app), «Espacio terapeuta», nombre y campana.
+export const CabeceraTerapeuta = ({ nombre }: { nombre: string | null }) => {
+  const router = useRouter();
+
+  const irAlPrincipio = () => {
+    if (typeof router.replace === 'function') {
+      router.replace('/');
+    } else if (typeof router.push === 'function') {
+      router.push('/');
+    }
+  };
+
+  return (
+    <View style={styles.cabecera}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Volver al inicio de la aplicación"
+        testID="logo-cabecera-terapeuta"
+        onPress={irAlPrincipio}
+        hitSlop={8}
+      >
+        <Image
+          source={require('../../../assets/kairos/logo-cabecera.png')}
+          style={styles.logo}
+          contentFit="contain"
+          accessibilityLabel="KAIRÓS"
+        />
+      </Pressable>
+      <Text style={[textos.cuerpo, styles.espacio]}>Espacio terapeuta</Text>
+      {nombre ? <Text style={textos.cuerpo}>{nombre}</Text> : null}
+      {/* Campana de avisos: de momento solo visual (los mensajes se dejan para más adelante) */}
+      <View style={styles.campana}>
+        <Image source={require('../../../assets/kairos/campana.svg')} style={styles.iconoCampana} contentFit="contain" />
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   cabecera: {

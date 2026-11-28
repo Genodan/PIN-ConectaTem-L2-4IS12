@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
-import InicioFamilia from '../src/app/familia/index';
+import InicioFamilia from '../src/app/familia/tareas';
 import { PracticaFamilia, ordenarPorFechaAsignacion } from '../src/services/panelFamiliaService';
 
 // Pruebas de aceptación de la UT 1138 «Historial de hitos» (opción B: todas las prácticas, con su estado).

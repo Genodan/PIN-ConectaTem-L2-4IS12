@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
-import InicioFamilia from '../src/app/familia/index';
+import InicioFamilia from '../src/app/familia/tareas';
 
 // Prueba de aceptación de la UT 1141 "Panel principal de la familia" (Worki).
 // La base de datos se simula: no se tocan datos reales de Supabase.

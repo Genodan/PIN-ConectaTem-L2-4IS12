@@ -1,0 +1,153 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSource } from 'expo-image';
+import { Href, useRouter } from 'expo-router';
+import { colores, fuentes } from '../../tema/kairos';
+
+export type PestanaFamilia = 'inicio' | 'tareas' | 'terapeuta';
+
+const PESTANAS: { clave: PestanaFamilia; texto: string; ruta: Href; icono: ImageSource }[] = [
+  { clave: 'inicio', texto: 'Inicio', ruta: '/familia', icono: require('../../../assets/kairos/nav-inicio.svg') },
+  { clave: 'tareas', texto: 'Mis tareas', ruta: '/familia/tareas', icono: require('../../../assets/kairos/nav-practicas.svg') },
+  { clave: 'terapeuta', texto: 'Mi terapeuta', ruta: '/familia/mensajes', icono: require('../../../assets/kairos/nav-pacientes.svg') },
+];
+
+const PADDING_BARRA = 6;
+const GAP_PESTANAS = 6;
+
+// Recordamos la última pestaña activa para que, al cambiar de pantalla, el indicador amarillo
+// se deslice suavemente desde la pestaña anterior hasta la nueva.
+let ultimoIndiceActivo = 0;
+
+// Barra de navegación flotante inferior de la familia con indicador animado (Figma: «INICIO - FAMILIA»)
+export const NavegacionFamilia = ({ activa, pacienteId }: { activa: PestanaFamilia; pacienteId?: string | null }) => {
+  const router = useRouter();
+  const indiceActivo = Math.max(0, PESTANAS.findIndex((p) => p.clave === activa));
+  const [anchoBarra, setAnchoBarra] = useState(510);
+
+  const animIndice = useRef(new Animated.Value(ultimoIndiceActivo)).current;
+
+  useEffect(() => {
+    if (ultimoIndiceActivo === indiceActivo) {
+      animIndice.setValue(indiceActivo);
+      return;
+    }
+    const animacion = Animated.timing(animIndice, {
+      toValue: indiceActivo,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animacion.start();
+    ultimoIndiceActivo = indiceActivo;
+    return () => animacion.stop();
+  }, [indiceActivo, animIndice]);
+
+  const anchoUtil = Math.max(0, anchoBarra - PADDING_BARRA * 2 - GAP_PESTANAS * (PESTANAS.length - 1));
+  const anchoPestana = anchoUtil / PESTANAS.length;
+  const paso = anchoPestana + GAP_PESTANAS;
+
+  const translateX = animIndice.interpolate({
+    inputRange: [0, 1, 2],
+    outputRange: [0, paso, paso * 2],
+  });
+
+  const navegarA = (clave: PestanaFamilia, ruta: Href, nuevoIndice: number) => {
+    if (clave === activa) return;
+
+    Animated.timing(animIndice, {
+      toValue: nuevoIndice,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+
+    if (clave === 'terapeuta' && pacienteId) {
+      router.replace({ pathname: '/familia/mensajes', params: { pacienteId } });
+      return;
+    }
+    router.replace(ruta);
+  };
+
+  return (
+    <View style={styles.contenedor} pointerEvents="box-none">
+      <View
+        style={styles.barra}
+        accessibilityRole="tablist"
+        onLayout={(e) => setAnchoBarra(e.nativeEvent.layout.width)}
+      >
+        {/* Indicador amarillo deslizante */}
+        <Animated.View
+          pointerEvents="none"
+          testID="indicador-navegacion-familia"
+          style={[
+            styles.indicadorActivo,
+            {
+              width: anchoPestana,
+              transform: [{ translateX }],
+            },
+          ]}
+        />
+
+        {PESTANAS.map(({ clave, texto, ruta, icono }, idx) => {
+          const esActiva = clave === activa;
+          return (
+            <Pressable
+              key={clave}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: esActiva }}
+              testID={`pestana-familia-${clave}`}
+              style={styles.pestana}
+              onPress={() => navegarA(clave, ruta, idx)}
+            >
+              <Image source={icono} style={styles.icono} contentFit="contain" />
+              <Text style={[styles.texto, esActiva && styles.textoActivo]}>{texto}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  contenedor: { position: 'absolute', left: 0, right: 0, bottom: 20, alignItems: 'center' },
+  barra: {
+    width: 510,
+    maxWidth: '95%',
+    height: 60,
+    flexDirection: 'row',
+    gap: GAP_PESTANAS,
+    padding: PADDING_BARRA,
+    borderRadius: 16,
+    backgroundColor: colores.blanco,
+    shadowColor: '#172D26',
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+    position: 'relative',
+  },
+  indicadorActivo: {
+    position: 'absolute',
+    top: PADDING_BARRA,
+    left: PADDING_BARRA,
+    height: 48,
+    borderRadius: 11,
+    backgroundColor: colores.amarillo,
+  },
+  pestana: {
+    flex: 1,
+    height: 48,
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 11,
+    paddingHorizontal: 8,
+    zIndex: 1,
+  },
+  icono: { width: 18, height: 18 },
+  texto: { fontFamily: fuentes.navRegular, fontSize: 14, lineHeight: 20, color: '#000' },
+  textoActivo: { fontFamily: fuentes.navSemibold },
+});

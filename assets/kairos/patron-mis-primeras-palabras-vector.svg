@@ -1,0 +1,11 @@
+<svg width="960" height="240" viewBox="0 0 960 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="p-palabras" width="52" height="84" patternUnits="userSpaceOnUse">
+      <rect width="52" height="84" fill="#8EBFE8"/>
+      <polygon points="0,0 0,42 52,42" fill="#FC6E48"/>
+      <polygon points="-26,42 -26,84 26,84" fill="#FC6E48"/>
+      <polygon points="26,42 26,84 78,84" fill="#FC6E48"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="240" fill="url(#p-palabras)"/>
+</svg>

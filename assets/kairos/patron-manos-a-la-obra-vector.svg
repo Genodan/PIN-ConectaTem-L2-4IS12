@@ -1,0 +1,9 @@
+<svg width="960" height="240" viewBox="0 0 960 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="p-manos" width="64" height="48" patternUnits="userSpaceOnUse">
+      <rect width="64" height="48" fill="#00936D"/>
+      <path d="M-16 24 A16 16 0 0 1 16 24 A16 16 0 0 0 48 24 A16 16 0 0 1 80 24" stroke="#FC6E48" stroke-width="16" fill="none"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="240" fill="url(#p-manos)"/>
+</svg>

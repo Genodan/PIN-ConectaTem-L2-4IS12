@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import InicioFamilia from '../src/app/familia/index';
+import InicioFamilia from '../src/app/familia/tareas';
 import { RepetirPractica } from '../src/components/RepetirPractica';
 
 // Prueba de aceptación de la UT 1401 «Repetir una práctica» (Worki).

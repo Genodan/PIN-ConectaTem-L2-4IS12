@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import InicioFamilia from '../src/app/familia/index';
+import InicioFamilia from '../src/app/familia/tareas';
 import CalendarioHitosScreen from '../src/app/familia/calendario';
 import { PracticaFamilia } from '../src/services/panelFamiliaService';
 
