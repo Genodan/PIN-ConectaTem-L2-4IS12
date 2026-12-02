@@ -141,7 +141,7 @@ describe('UT 1138 · Historial en el panel de la familia', () => {
     expect(screen.getByText('Objetivo de Manos a la Obra')).toBeOnTheScreen();
     expect(screen.getByText('📁 Seleccionar archivo/vídeo')).toBeOnTheScreen();
     expect(screen.getByText('🎥 Grabar')).toBeOnTheScreen();
-    expect(screen.getByText('📤 Enviar Práctica')).toBeOnTheScreen();
+    expect(screen.getByText('Enviar evidencia')).toBeOnTheScreen();
   });
 
   it('desde el historial se puede repetir una práctica «Enviada» o «Con feedback»', async () => {

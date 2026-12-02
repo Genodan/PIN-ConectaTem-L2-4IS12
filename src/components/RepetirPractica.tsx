@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { repetirPractica } from '../services/practicasService';
+import { BotonSecundario } from './kairos/Comunes';
+import { colores } from '../tema/kairos';
 
 // UT 1401 · Botón «Repetir práctica» de una práctica ya enviada (con o sin feedback).
 // Al repetir se crea una práctica «Pendiente» nueva y se avisa con su id (onRepetida), para abrirla
@@ -35,8 +37,8 @@ export const RepetirPractica = ({
 
   return (
     <View style={styles.contenedor}>
-      <Button title="Repetir práctica" onPress={alPulsar} disabled={repitiendo} />
-      {repitiendo && <ActivityIndicator size="small" color="#0000ff" style={styles.cargando} />}
+      <BotonSecundario color={colores.verde} texto="Repetir práctica" onPress={alPulsar} desactivado={repitiendo} />
+      {repitiendo && <ActivityIndicator size="small" color={colores.verde} style={styles.cargando} />}
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
   );
@@ -45,5 +47,5 @@ export const RepetirPractica = ({
 const styles = StyleSheet.create({
   contenedor: { marginTop: 12 },
   cargando: { marginTop: 8 },
-  error: { color: '#a8071a', fontWeight: 'bold', marginTop: 8 },
+  error: { color: colores.rojo, fontWeight: 'bold', marginTop: 8 },
 });

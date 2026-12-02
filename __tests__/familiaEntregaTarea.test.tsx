@@ -153,8 +153,8 @@ describe('Entrega de Tarea - Grabar y Enviar Vídeo', () => {
 
     await screen.findByText('tarea_grabada.mp4');
 
-    // Pulsamos "Enviar Práctica"
-    const botonEnviar = screen.getByText('📤 Enviar Práctica');
+    // Pulsamos "Enviar evidencia"
+    const botonEnviar = screen.getByText('Enviar evidencia');
     fireEvent.press(botonEnviar);
 
     await waitFor(() => {

@@ -44,6 +44,12 @@ describe('Feedback sin enviar en el panel de la familia', () => {
 
     expect(screen.getByText(/Práctica enviada/)).toBeOnTheScreen();
     expect(screen.queryByText('FEEDBACK VISIBLE')).toBeNull();
+
+    // UT 1764: tampoco en la pestaña «Feedback», ni el indicador de feedback nuevo
+    expect(screen.queryByTestId('indicador-feedback-nuevo')).toBeNull();
+    await fireEvent.press(screen.getByTestId('pestana-practica-feedback'));
+    expect(screen.queryByText('FEEDBACK VISIBLE')).toBeNull();
+    expect(screen.getByText('Todavía no hay feedback')).toBeOnTheScreen();
   });
 
   it('una práctica «Con feedback» sí muestra el feedback', async () => {
@@ -56,6 +62,13 @@ describe('Feedback sin enviar en el panel de la familia', () => {
 
     await fireEvent.press(screen.getByText('Con feedback'));
 
-    expect(screen.getAllByText('FEEDBACK VISIBLE').length).toBeGreaterThanOrEqual(1);
+    // UT 1764: el feedback está en la pestaña «Feedback», marcada como nueva hasta que se abre
+    expect(screen.queryByText('FEEDBACK VISIBLE')).toBeNull();
+    expect(screen.getByTestId('indicador-feedback-nuevo')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByTestId('pestana-practica-feedback'));
+
+    expect(screen.getByText('FEEDBACK VISIBLE')).toBeOnTheScreen();
+    expect(screen.queryByTestId('indicador-feedback-nuevo')).toBeNull();
   });
 });

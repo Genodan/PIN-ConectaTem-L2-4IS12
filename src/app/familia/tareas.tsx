@@ -30,6 +30,9 @@ import { EscucharInstrucciones } from '../../components/EscucharInstrucciones';
 import { MarcaInsignias, RachaFamilia } from '../../components/RachaFamilia';
 import { calcularRacha, insigniasPorPractica } from '../../services/rachaService';
 import { PantallaFamilia } from '../../components/kairos/PantallaFamilia';
+import { DetallePractica, TonoEstado } from '../../components/kairos/DetallePractica';
+import { BotonPrincipal, BotonSecundario } from '../../components/kairos/Comunes';
+import { colores, textos } from '../../tema/kairos';
 import { useSesionFamiliaOpcional } from '../../sesion/SesionFamilia';
 
 // Helper compatible con Web y Móvil para mostrar alertas y notificaciones
@@ -137,13 +140,15 @@ export default function MisTareasFamilia() {
     };
   }, []);
 
-  const cargarTareas = async () => {
+  // conservarAbierta: tras enviar el vídeo se recarga la lista pero se sigue en la misma práctica,
+  // para que la familia vea que ha pasado a «Enviada»
+  const cargarTareas = async ({ conservarAbierta = false }: { conservarAbierta?: boolean } = {}) => {
     if (!pacienteActual) return;
     try {
       // UT 1141: todas las prácticas del niño (pendientes, enviadas y con feedback)
       const datos = await obtenerPracticasDelPaciente(pacienteActual);
       setTareas(datos || []);
-      setTareaSeleccionada(null);
+      if (!conservarAbierta) setTareaSeleccionada(null);
       setArchivoSeleccionado(null);
     } catch (error: any) {
       mostrarAlerta('Error', error.message);
@@ -362,7 +367,7 @@ export default function MisTareasFamilia() {
       // IMPORTANTE: Le pasamos la URI real para que el servicio pueda extraer el archivo físico
       await enviarPractica(tareaId, archivoSeleccionado.uri);
       mostrarAlerta('¡Éxito!', `"${archivoSeleccionado.name}" enviado correctamente.`);
-      await cargarTareas();
+      await cargarTareas({ conservarAbierta: true });
     } catch (error: any) {
       mostrarAlerta('Error', error.message);
     } finally {
@@ -381,24 +386,28 @@ export default function MisTareasFamilia() {
   const insigniasDePractica = insigniasPorPractica(racha);
   const nombreNino = pacientes.find((p) => p.id === pacienteActual)?.nombre_nino;
 
-  // Tarjeta de una práctica (módulo, fecha, estado y, al abrirla, sus acciones). La usan la vista por módulos y el historial.
+  const abrirPractica = (id: string) => {
+    setTareaSeleccionada(id);
+    setArchivoSeleccionado(null);
+  };
+
+  const volverALaLista = () => {
+    setTareaSeleccionada(null);
+    setArchivoSeleccionado(null);
+  };
+
+  // Tarjeta de una práctica en la lista (módulo, fecha y estado). Al pulsarla se abre la práctica entera.
+  // La usan la vista por módulos y el historial.
   const tarjetaDePractica = (tarea: PracticaFamilia) => {
-    const esSeleccionada = tareaSeleccionada === tarea.id;
     const esLaMasReciente = masReciente?.id === tarea.id;
     const modulo = tarea.modulos;
-
-    const materialesTexto = Array.isArray(modulo?.ideas_materiales)
-      ? modulo.ideas_materiales.join(', ')
-      : modulo?.ideas_materiales || 'No especificados';
 
     return (
       <View key={tarea.id} style={styles.tarjetaTarea} testID="tarjeta-practica">
         <TouchableOpacity
           style={styles.cabeceraTarea}
-          onPress={() => {
-            setTareaSeleccionada(esSeleccionada ? null : tarea.id);
-            setArchivoSeleccionado(null);
-          }}
+          accessibilityRole="button"
+          onPress={() => abrirPractica(tarea.id)}
         >
           <Text style={styles.tituloModulo}>{modulo?.titulo || 'Módulo asignado'}</Text>
           <View style={styles.badges}>
@@ -419,116 +428,234 @@ export default function MisTareasFamilia() {
             Asignada el {new Date(tarea.fecha_asignacion).toLocaleDateString('es-ES')}
           </Text>
         )}
+      </View>
+    );
+  };
 
-        {/* Pendiente: se puede practicar y enviar el vídeo */}
-        {esSeleccionada && tarea.estado === 'pendientes' && (
-          <View style={styles.detalleTarea}>
+  // UT 1764: la práctica abierta, con la tarjeta del material y las pestañas «Tarea» y «Feedback»
+  const vistaDePractica = (tarea: PracticaFamilia) => {
+    const modulo = tarea.modulos;
+    const materialesTexto = Array.isArray(modulo?.ideas_materiales)
+      ? modulo.ideas_materiales.join(', ')
+      : modulo?.ideas_materiales || 'No especificados';
+    const tono: TonoEstado =
+      tarea.estado === 'completada' ? 'enviada' : tarea.estado === 'evaluada' ? 'feedback' : 'pendiente';
+
+    // El feedback solo se enseña cuando la terapeuta ya lo ha enviado («Con feedback»): mientras la práctica
+    // está «Enviada», la fila de feedback es un borrador y la familia no debe verlo ni oírlo
+    const feedbackVisible = tarea.estado === 'evaluada' && tarea.feedback ? tarea.feedback : null;
+    const feedbackNuevo = !!feedbackVisible && masReciente?.id === tarea.id;
+    const enviadaEl = tarea.fecha_envio ? ` el ${new Date(tarea.fecha_envio).toLocaleDateString('es-ES')}` : '';
+
+    return (
+      <DetallePractica
+        key={tarea.id}
+        titulo={modulo?.titulo || 'Módulo asignado'}
+        subtitulo={
+          tarea.fecha_asignacion
+            ? `Asignada el ${new Date(tarea.fecha_asignacion).toLocaleDateString('es-ES')}`
+            : undefined
+        }
+        textoEstado={textoEstado(tarea.estado)}
+        tonoEstado={tono}
+        feedbackNuevo={feedbackNuevo}
+        onVolver={volverALaLista}
+        material={
+          <>
+            <View style={styles.bloque}>
+              <Text style={styles.label}>Vídeo guía:</Text>
+              <ReproductorVideoGuia url={modulo?.video_guia_url} />
+            </View>
+            <View style={styles.bloque}>
+              <Text style={styles.label}>Objetivo:</Text>
+              <Text style={textos.cuerpo}>{modulo?.objetivo || 'Sin objetivo'}</Text>
+            </View>
+            <View style={styles.bloque}>
+              <Text style={styles.label}>Ideas de materiales:</Text>
+              <Text style={textos.cuerpo}>{materialesTexto}</Text>
+            </View>
             {/* UT 1406: las instrucciones de la terapeuta, con botón para escucharlas */}
             {tarea.instrucciones?.trim() ? (
               <EscucharInstrucciones texto={tarea.instrucciones} audioRuta={tarea.instrucciones_audio} />
             ) : null}
-
-            <Text style={styles.label}>Objetivo:</Text>
-            <Text style={styles.texto}>{modulo?.objetivo || 'Sin objetivo'}</Text>
-
-            <Text style={styles.label}>Ideas de materiales:</Text>
-            <Text style={styles.texto}>{materialesTexto}</Text>
-
-            <Text style={styles.label}>Vídeo Guía:</Text>
-            <ReproductorVideoGuia url={modulo?.video_guia_url} />
-
-            {/* SECCIÓN DE SELECCIÓN DE ARCHIVO Y GRABACIÓN */}
-            <View style={styles.seccionArchivo}>
-              <Text style={styles.label}>Adjuntar vídeo o archivo de práctica:</Text>
+          </>
+        }
+        tarea={
+          tarea.estado === 'pendientes' ? (
+            <>
+              <Text style={textos.tituloSeccion}>Comparte cómo ha ido</Text>
+              <Text style={textos.cuerpo}>Graba o adjunta un vídeo de la práctica para tu terapeuta.</Text>
 
               <View style={styles.filaBotones}>
-                <TouchableOpacity
-                  style={styles.botonAdjuntar}
-                  onPress={seleccionarArchivo}
-                  disabled={estaGrabando || enviando}
-                >
-                  <Text style={styles.textoBotonAdjuntar}>
-                    📁 {archivoSeleccionado && archivoSeleccionado.tipo === 'archivo'
-                      ? 'Cambiar archivo'
-                      : 'Seleccionar archivo/vídeo'}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.botonGrabar}
-                  onPress={solicitarGrabarVideo}
-                  disabled={estaGrabando || enviando}
-                >
-                  <Text style={styles.textoBotonGrabar}>
-                    {estaGrabando
-                      ? '🎥 Grabando...'
-                      : archivoSeleccionado && archivoSeleccionado.tipo === 'grabacion'
-                      ? '🎥 Grabar de nuevo'
-                      : '🎥 Grabar'}
-                  </Text>
-                </TouchableOpacity>
+                <View style={styles.celdaBoton}>
+                  <BotonSecundario
+                    color={colores.verde}
+                    texto={`📁 ${
+                      archivoSeleccionado && archivoSeleccionado.tipo === 'archivo'
+                        ? 'Cambiar archivo'
+                        : 'Seleccionar archivo/vídeo'
+                    }`}
+                    onPress={seleccionarArchivo}
+                    desactivado={estaGrabando || enviando}
+                  />
+                </View>
+                <View style={styles.celdaBoton}>
+                  <BotonSecundario
+                    color={colores.verde}
+                    texto={
+                      estaGrabando
+                        ? '🎥 Grabando...'
+                        : archivoSeleccionado && archivoSeleccionado.tipo === 'grabacion'
+                        ? '🎥 Grabar de nuevo'
+                        : '🎥 Grabar'
+                    }
+                    onPress={solicitarGrabarVideo}
+                    desactivado={estaGrabando || enviando}
+                  />
+                </View>
               </View>
 
-              {archivoSeleccionado && (
+              {archivoSeleccionado ? (
                 <View style={styles.contenedorArchivoSeleccionado}>
                   <Text style={styles.textoArchivoSeleccionado}>
-                    {archivoSeleccionado.tipo === 'grabacion'
-                      ? '🎥 Vídeo grabado: '
-                      : '📁 Adjuntado: '}
+                    {archivoSeleccionado.tipo === 'grabacion' ? '🎥 Vídeo grabado: ' : '📁 Adjuntado: '}
                     <Text style={{ fontWeight: 'bold' }}>{archivoSeleccionado.name}</Text>
                   </Text>
-                  <TouchableOpacity onPress={() => setArchivoSeleccionado(null)}>
+                  <TouchableOpacity accessibilityRole="button" onPress={() => setArchivoSeleccionado(null)}>
                     <Text style={styles.botonEliminarArchivo}>Quitar</Text>
                   </TouchableOpacity>
                 </View>
+              ) : (
+                <Text style={textos.micro}>Sin vídeo adjunto todavía</Text>
               )}
-            </View>
 
-            <View style={styles.botonContainer}>
-              <Button
-                title={enviando ? 'Enviando...' : '📤 Enviar Práctica'}
-                color="#28a745"
+              <BotonPrincipal
+                testID="boton-enviar-evidencia"
+                texto={enviando ? 'Enviando...' : 'Enviar evidencia'}
+                desactivado={enviando || estaGrabando || !archivoSeleccionado}
                 onPress={() => manejarEnvioVideo(tarea.id)}
-                disabled={enviando || estaGrabando || !archivoSeleccionado}
               />
-            </View>
-          </View>
-        )}
-
-        {/* Enviada: falta que la terapeuta la revise */}
-        {esSeleccionada && tarea.estado === 'completada' && (
-          <View style={styles.detalleTarea}>
-            <Text style={styles.texto}>
-              Práctica enviada
-              {tarea.fecha_envio ? ` el ${new Date(tarea.fecha_envio).toLocaleDateString('es-ES')}` : ''}. Tu
-              terapeuta la revisará y te dará feedback.
-            </Text>
-          </View>
-        )}
-
-        {/* Con feedback: el feedback de la terapeuta, dentro de su práctica. Solo cuando ya lo ha enviado:
-            mientras la práctica está «Enviada», la fila de feedback es un borrador y la familia no debe oírlo */}
-        {esSeleccionada && tarea.estado === 'evaluada' && tarea.feedback && (
-          <View style={styles.detalleTarea}>
-            <FeedbackDePractica feedback={tarea.feedback} />
-          </View>
-        )}
-
-        {/* UT 1401: una práctica enviada (Enviada o Con feedback) se puede repetir: se abre la nueva para grabar */}
-        {esSeleccionada && (tarea.estado === 'completada' || tarea.estado === 'evaluada') && (
-          <View style={styles.detalleTarea}>
-            <RepetirPractica
-              practicaId={tarea.id}
-              onRepetida={async (idNueva) => {
-                await cargarTareas();
-                setTareaSeleccionada(idNueva);
-              }}
-            />
-          </View>
-        )}
-      </View>
+            </>
+          ) : (
+            <>
+              <Text style={textos.tituloSeccion}>¡Buen trabajo!</Text>
+              <Text style={textos.cuerpo}>
+                {`Práctica enviada${enviadaEl}. ${
+                  feedbackVisible
+                    ? 'Tu terapeuta ya te ha dado su feedback: lo tienes en la pestaña «Feedback».'
+                    : 'Tu terapeuta la revisará y te dará feedback.'
+                }`}
+              </Text>
+              {/* UT 1401: una práctica enviada (Enviada o Con feedback) se puede repetir: se abre la nueva para grabar */}
+              <RepetirPractica
+                practicaId={tarea.id}
+                onRepetida={async (idNueva) => {
+                  await cargarTareas();
+                  setTareaSeleccionada(idNueva);
+                }}
+              />
+            </>
+          )
+        }
+        feedback={
+          feedbackVisible ? (
+            <>
+              <Text style={textos.tituloSeccion}>Feedback de tu terapeuta</Text>
+              <FeedbackDePractica feedback={feedbackVisible} />
+            </>
+          ) : (
+            <>
+              <Text style={textos.tituloSeccion}>Todavía no hay feedback</Text>
+              <Text style={textos.cuerpo}>
+                {tarea.estado === 'pendientes'
+                  ? 'Cuando envíes la práctica, tu terapeuta la revisará y aquí verás su feedback.'
+                  : 'Tu terapeuta todavía está revisando la práctica. Cuando envíe su feedback, lo verás aquí.'}
+              </Text>
+            </>
+          )
+        }
+      />
     );
   };
+
+  // Ventanas de la grabación: la notificación de activar la cámara y la vista en vivo (web)
+  const ventanasDeGrabacion = (
+    <>
+      {/* NOTIFICACIÓN / MODAL DE ACTIVACIÓN DE CÁMARA */}
+      <Modal
+        visible={modalNotificacionVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setModalNotificacionVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalIcono}>📷</Text>
+            <Text style={styles.modalTitulo}>Activar Cámara</Text>
+            <Text style={styles.modalMensaje}>
+              Se va a activar la cámara para comenzar a grabar el vídeo de la tarea.
+            </Text>
+            <View style={styles.modalBotones}>
+              <TouchableOpacity
+                style={styles.botonModalCancelar}
+                onPress={() => setModalNotificacionVisible(false)}
+              >
+                <Text style={styles.textoModalCancelar}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.botonModalAceptar} onPress={confirmarYGrabarDesdeModal}>
+                <Text style={styles.textoModalAceptar}>Activar y Grabar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* VISTA DE GRABACIÓN EN VIVO (WEB) */}
+      <Modal
+        visible={grabandoEnWeb}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => detenerGrabacionWeb(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCamaraCard}>
+            <View style={styles.cabeceraCamara}>
+              <View style={styles.indicadorGrabando}>
+                <View style={styles.puntoRojo} />
+                <Text style={styles.textoGrabando}>Grabando: {formatearSegundos(tiempoGrabacion)}</Text>
+              </View>
+              <TouchableOpacity onPress={() => detenerGrabacionWeb(false)}>
+                <Text style={styles.textoCerrarCamara}>✕ Cancelar</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.contenedorVideo}>
+              {Platform.OS === 'web' &&
+                React.createElement('video', {
+                  ref: videoWebRef,
+                  autoPlay: true,
+                  playsInline: true,
+                  muted: true,
+                  style: {
+                    width: '100%',
+                    height: 280,
+                    backgroundColor: '#000',
+                    borderRadius: 8,
+                    objectFit: 'cover',
+                  },
+                })}
+            </View>
+
+            <View style={styles.accionesCamara}>
+              <TouchableOpacity style={styles.botonDetenerGrabacion} onPress={() => detenerGrabacionWeb(true)}>
+                <Text style={styles.textoBotonDetener}>⏹️ Detener y adjuntar vídeo</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
 
   if (cargando) {
     return (
@@ -536,6 +663,17 @@ export default function MisTareasFamilia() {
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#0000ff" />
         </View>
+      </PantallaFamilia>
+    );
+  }
+
+  // UT 1764: con una práctica abierta se ve ella sola, con «← Mis tareas» para volver a la lista
+  const practicaAbierta = tareaSeleccionada ? tareas.find((t) => t.id === tareaSeleccionada) : undefined;
+  if (practicaAbierta) {
+    return (
+      <PantallaFamilia pestana="tareas" nombreCabecera={nombreNino} pacienteId={pacienteActual}>
+        {vistaDePractica(practicaAbierta)}
+        {ventanasDeGrabacion}
       </PantallaFamilia>
     );
   }
@@ -649,87 +787,7 @@ export default function MisTareasFamilia() {
           ))
         )}
 
-        {/* NOTIFICACIÓN / MODAL DE ACTIVACIÓN DE CÁMARA */}
-        <Modal
-          visible={modalNotificacionVisible}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setModalNotificacionVisible(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalIcono}>📷</Text>
-              <Text style={styles.modalTitulo}>Activar Cámara</Text>
-              <Text style={styles.modalMensaje}>
-                Se va a activar la cámara para comenzar a grabar el vídeo de la tarea.
-              </Text>
-              <View style={styles.modalBotones}>
-                <TouchableOpacity
-                  style={styles.botonModalCancelar}
-                  onPress={() => setModalNotificacionVisible(false)}
-                >
-                  <Text style={styles.textoModalCancelar}>Cancelar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.botonModalAceptar}
-                  onPress={confirmarYGrabarDesdeModal}
-                >
-                  <Text style={styles.textoModalAceptar}>Activar y Grabar</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-
-        {/* VISTA DE GRABACIÓN EN VIVO (WEB) */}
-        <Modal
-          visible={grabandoEnWeb}
-          transparent={true}
-          animationType="slide"
-          onRequestClose={() => detenerGrabacionWeb(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCamaraCard}>
-              <View style={styles.cabeceraCamara}>
-                <View style={styles.indicadorGrabando}>
-                  <View style={styles.puntoRojo} />
-                  <Text style={styles.textoGrabando}>
-                    Grabando: {formatearSegundos(tiempoGrabacion)}
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={() => detenerGrabacionWeb(false)}>
-                  <Text style={styles.textoCerrarCamara}>✕ Cancelar</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.contenedorVideo}>
-                {Platform.OS === 'web' &&
-                  React.createElement('video', {
-                    ref: videoWebRef,
-                    autoPlay: true,
-                    playsInline: true,
-                    muted: true,
-                    style: {
-                      width: '100%',
-                      height: 280,
-                      backgroundColor: '#000',
-                      borderRadius: 8,
-                      objectFit: 'cover',
-                    },
-                  })}
-              </View>
-
-              <View style={styles.accionesCamara}>
-                <TouchableOpacity
-                  style={styles.botonDetenerGrabacion}
-                  onPress={() => detenerGrabacionWeb(true)}
-                >
-                  <Text style={styles.textoBotonDetener}>⏹️ Detener y adjuntar vídeo</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
+        {ventanasDeGrabacion}
       </View>
     </PantallaFamilia>
   );
@@ -814,58 +872,15 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 10,
   },
-  detalleTarea: { marginTop: 15, paddingTop: 15, borderTopWidth: 1, borderColor: '#eee' },
-  label: { fontWeight: 'bold', marginTop: 10, color: '#555' },
+  bloque: { gap: 6 },
+  label: { ...textos.cuerpoSemibold },
   texto: { color: '#333', marginBottom: 5 },
-  enlace: { color: '#007bff', textDecorationLine: 'underline', marginBottom: 15 },
-  seccionArchivo: {
-    marginVertical: 10,
-    padding: 12,
-    backgroundColor: '#f9f9f9',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-  },
   filaBotones: {
     flexDirection: 'row',
-    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 10,
-    marginTop: 8,
   },
-  botonAdjuntar: {
-    flex: 1,
-    backgroundColor: '#e9ecef',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-  },
-  textoBotonAdjuntar: {
-    color: '#495057',
-    fontWeight: 'bold',
-    fontSize: 13,
-    textAlign: 'center',
-  },
-  botonGrabar: {
-    flex: 1,
-    backgroundColor: '#e3f2fd',
-    borderColor: '#90caf9',
-    borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-  },
-  textoBotonGrabar: {
-    color: '#0d47a1',
-    fontWeight: 'bold',
-    fontSize: 13,
-    textAlign: 'center',
-  },
+  celdaBoton: { flexGrow: 1, flexBasis: 180 },
   contenedorArchivoSeleccionado: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -890,7 +905,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 6,
   },
-  botonContainer: { marginTop: 15 },
 
   // Estilos de los modales
   modalOverlay: {

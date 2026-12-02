@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Button, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { obtenerUrlAudioInstrucciones } from '../services/instruccionesAudioService';
+import { BotonSecundario } from './kairos/Comunes';
+import { colores, textos } from '../tema/kairos';
 
 // UT 1406 · Instrucciones de la terapeuta, con un botón para escucharlas en voz alta.
 // Si la práctica tiene el audio generado con IA, se reproduce ese. Si todavía no existe o no se puede
@@ -29,7 +31,7 @@ const BotonAudioGenerado = ({ uri }: { uri: string }) => {
     reproductor.play();
   };
 
-  return <Button title={estado.playing ? TITULO_BOTON_PARAR : TITULO_BOTON} onPress={alPulsar} />;
+  return <BotonSecundario color={colores.verde} texto={estado.playing ? TITULO_BOTON_PARAR : TITULO_BOTON} onPress={alPulsar} />;
 };
 
 // Lee el texto con la voz del dispositivo
@@ -59,7 +61,7 @@ const BotonVozDelDispositivo = ({ texto }: { texto: string }) => {
     });
   };
 
-  return <Button title={hablando ? TITULO_BOTON_PARAR : TITULO_BOTON} onPress={alPulsar} />;
+  return <BotonSecundario color={colores.verde} texto={hablando ? TITULO_BOTON_PARAR : TITULO_BOTON} onPress={alPulsar} />;
 };
 
 type EstadoAudio = { fase: 'cargando' } | { fase: 'listo'; uri: string } | { fase: 'sin-audio' };
@@ -88,7 +90,7 @@ export const EscucharInstrucciones = ({ texto, audioRuta }: { texto: string; aud
       <Text style={styles.titulo}>Instrucciones de tu terapeuta</Text>
       <Text style={styles.texto}>{texto}</Text>
       {audio.fase === 'cargando' ? (
-        <Button title="Cargando audio..." disabled onPress={() => undefined} />
+        <BotonSecundario color={colores.verde} texto="Cargando audio..." desactivado onPress={() => undefined} />
       ) : audio.fase === 'listo' ? (
         <BotonAudioGenerado uri={audio.uri} />
       ) : (
@@ -100,15 +102,11 @@ export const EscucharInstrucciones = ({ texto, audioRuta }: { texto: string; aud
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 10,
-    marginBottom: 5,
-    padding: 12,
-    backgroundColor: '#f0f5ff',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#d6e4ff',
-    gap: 8,
+    padding: 14,
+    backgroundColor: colores.fondo,
+    borderRadius: 12,
+    gap: 10,
   },
-  titulo: { fontWeight: 'bold', color: '#0050b3' },
-  texto: { fontSize: 15, color: '#333', lineHeight: 22 },
+  titulo: { ...textos.cuerpoSemibold },
+  texto: { ...textos.cuerpo, fontSize: 15, lineHeight: 22 },
 });

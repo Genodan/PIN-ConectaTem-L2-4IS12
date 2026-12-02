@@ -98,7 +98,7 @@ describe('UT 1141 · Panel principal de la familia', () => {
     expect(within(ultimo!).getByText('Muy bien, Marta. Hugo ha imitado los dos gestos.')).toBeOnTheScreen();
   });
 
-  it('al abrir una práctica con feedback, el feedback aparece dentro de ella', async () => {
+  it('al abrir una práctica con feedback, el feedback aparece en su pestaña «Feedback»', async () => {
     await render(<InicioFamilia />);
     await screen.findByText('Prácticas de Hugo');
 
@@ -106,6 +106,9 @@ describe('UT 1141 · Panel principal de la familia', () => {
     const practicaEspejo = screen.getAllByText('El Espejo')[1];
     await fireEvent.press(practicaEspejo);
 
-    expect(screen.getAllByText('Muy bien, Marta. Hugo ha imitado los dos gestos.')).toHaveLength(2);
+    // Con la práctica abierta se ve ella sola; el feedback está en la pestaña «Feedback»
+    expect(screen.queryByText('Muy bien, Marta. Hugo ha imitado los dos gestos.')).toBeNull();
+    await fireEvent.press(screen.getByTestId('pestana-practica-feedback'));
+    expect(screen.getByText('Muy bien, Marta. Hugo ha imitado los dos gestos.')).toBeOnTheScreen();
   });
 });

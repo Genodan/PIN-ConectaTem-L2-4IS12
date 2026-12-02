@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import InicioFamilia from '../src/app/familia/tareas';
 import { RepetirPractica } from '../src/components/RepetirPractica';
@@ -59,11 +59,14 @@ describe('UT 1401 · Repetir una práctica (panel de la familia)', () => {
     await render(<InicioFamilia />);
     await screen.findByText('Prácticas de Daniel');
 
+    // UT 1764: cada práctica se abre en su pantalla; «← Mis tareas» vuelve a la lista
     await fireEvent.press(screen.getByText('Pendiente'));
     expect(screen.queryByText('Repetir práctica')).toBeNull();
+    await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
 
     await fireEvent.press(screen.getByText('Enviada'));
     expect(screen.getByText('Repetir práctica')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
 
     await fireEvent.press(screen.getByText('Con feedback'));
     expect(screen.getByText('Repetir práctica')).toBeOnTheScreen();
@@ -75,15 +78,15 @@ describe('UT 1401 · Repetir una práctica (panel de la familia)', () => {
       await render(<InicioFamilia />);
       await screen.findByText('Prácticas de Daniel');
       await fireEvent.press(screen.getByText(estado));
-      // Antes de repetir no hay ninguna práctica abierta para grabar
-      expect(screen.queryByText('Objetivo:')).toBeNull();
+      // Antes de repetir, la práctica abierta ya está enviada: no hay dónde enviar un clip
+      expect(screen.queryByText('Enviar evidencia')).toBeNull();
 
       await fireEvent.press(screen.getByText('Repetir práctica'));
 
       await waitFor(() => expect(repetirPractica).toHaveBeenCalledTimes(1));
-      // La nueva práctica aparece «Pendiente» y abierta (con su objetivo y el envío del clip)
-      expect(await screen.findByText('Objetivo:')).toBeOnTheScreen();
-      expect(screen.getAllByText('Pendiente').length).toBeGreaterThanOrEqual(2);
+      // La nueva práctica se abre «Pendiente», lista para enviar el clip
+      expect(await screen.findByText('Enviar evidencia')).toBeOnTheScreen();
+      expect(within(screen.getByTestId('estado-practica')).getByText('Pendiente')).toBeOnTheScreen();
     },
   );
 });
