@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { PantallaTerapeuta } from '../../components/kairos/PantallaTerapeuta';
 import { BotonInvitarPaciente, PestanaListado, PestanasPacientes, TarjetaPacienteListado } from '../../components/kairos/ListadoPacientes';
 import { FichaPaciente } from '../../components/kairos/FichaPaciente';
@@ -20,7 +20,7 @@ import {
   textoTraspaso,
   textoUltimaActividad,
 } from '../../services/pacientesTerapeutaService';
-import { ModuloResumen, obtenerModulos } from '../../services/practicasService';
+import { ModuloResumen, crearPractica, obtenerModulos } from '../../services/practicasService';
 import { asignarModuloAPaciente, desasignarModuloDePaciente, obtenerModulosAsignadosAPaciente } from '../../services/modulosPacienteService';
 import { colores, textos } from '../../tema/kairos';
 
@@ -32,7 +32,6 @@ const textoDeError = (e: unknown) => (e instanceof Error ? e.message : 'Error de
 type Ventana = 'editar' | 'invitar' | 'notas' | null;
 
 export default function PacientesTerapeuta() {
-  const router = useRouter();
   const { paciente: pacienteDeRuta } = useLocalSearchParams<{ paciente?: string }>();
   const { terapeutaActual, datosVersion, alCambiarDatos } = useSesionTerapeuta();
 
@@ -163,6 +162,20 @@ export default function PacientesTerapeuta() {
     alCambiarDatos(); // recarga el listado (el nombre puede haber cambiado) y las demás pestañas
   };
 
+  const alCrearPractica = async (moduloId: string, instrucciones: string) => {
+    if (!terapeutaActual || !seleccionado) return;
+    await crearPractica({
+      terapeutaId: terapeutaActual,
+      pacienteId: seleccionado,
+      moduloId,
+      instrucciones,
+    });
+    // Recargamos la ficha para que la nueva práctica aparezca al momento en el historial y progreso
+    const fichaActualizada = await obtenerFichaPaciente(seleccionado);
+    setFicha(fichaActualizada);
+    alCambiarDatos();
+  };
+
   return (
     <PantallaTerapeuta pestana="pacientes">
       {/* Introducción y filtros */}
@@ -285,7 +298,7 @@ export default function PacientesTerapeuta() {
                 avisoModulos={avisoModulos}
                 onEditar={() => setVentana('editar')}
                 onVerTodasLasNotas={() => setVentana('notas')}
-                onAsignarPractica={() => router.replace('/terapeuta/practicas')}
+                onCrearPractica={alCrearPractica}
                 onCambiarModulo={cambiarModulo}
               />
             ) : !cargandoLista && (enArchivados ? archivados.length > 0 : lista.length > 0) ? (

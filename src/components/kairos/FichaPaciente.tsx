@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
 import { colores, fuentes, textos } from '../../tema/kairos';
 import { CabeceraSeccion, ResumenIndicadores, avatarDe } from './BloquesInicioTerapeuta';
-import { BotonPrincipal } from './Comunes';
+import { Aviso, BotonPrincipal, BotonSecundario, CampoTexto } from './Comunes';
 import { patronDeModulo } from '../../services/inicioTerapeutaService';
+import { colorBaseDePatron, patronDeModuloOAzar } from '../../services/inicioFamiliaService';
 import {
   EstadoHistorial,
   FichaPaciente as DatosFicha,
@@ -31,7 +32,8 @@ interface Props {
   soloLectura?: { traspasadoA: string; fecha: string } | null;
   onEditar: () => void;
   onVerTodasLasNotas: () => void;
-  onAsignarPractica: () => void;
+  onAsignarPractica?: () => void;
+  onCrearPractica?: (moduloId: string, instrucciones: string, fechaFin: string) => Promise<void>;
   onCambiarModulo: (moduloId: string, asignar: boolean) => void;
 }
 
@@ -46,10 +48,62 @@ export const FichaPaciente = ({
   onEditar,
   onVerTodasLasNotas,
   onAsignarPractica,
+  onCrearPractica,
   onCambiarModulo,
 }: Props) => {
   const { datos } = ficha;
   const [historialCompleto, setHistorialCompleto] = useState(false);
+  // Desplegable «Asignar nueva práctica» dentro de la ficha: se actualiza al instante al cambiar módulos abajo
+  const [asignarAbierto, setAsignarAbierto] = useState(false);
+  const [menuModuloAbierto, setMenuModuloAbierto] = useState(false);
+  const [moduloElegido, setModuloElegido] = useState<string | null>(null);
+  const [fechaFin, setFechaFin] = useState('');
+  const [instrucciones, setInstrucciones] = useState('');
+  const [creandoPractica, setCreandoPractica] = useState(false);
+  const [avisoPractica, setAvisoPractica] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+
+  // Lógica de módulos asignables a una tarea:
+  // si el paciente tiene uno o varios módulos asignados, aparecen solo esos;
+  // si no tiene ninguno asignado, aparecen todos los comunes y personalizados del terapeuta.
+  const modulosParaTarea = useMemo(
+    () => (modulosAsignados.length > 0 ? modulos.filter((m) => modulosAsignados.includes(m.id)) : modulos),
+    [modulos, modulosAsignados],
+  );
+
+  // Sincronización automática cuando se asignan/desasignan módulos abajo con el desplegable abierto
+  useEffect(() => {
+    setModuloElegido((actual) => {
+      if (actual && modulosParaTarea.some((m) => m.id === actual)) return actual;
+      return modulosParaTarea[0]?.id ?? null;
+    });
+  }, [modulosParaTarea]);
+
+  const abrirOCerrarAsignar = () => {
+    if (!onCrearPractica && onAsignarPractica) {
+      onAsignarPractica();
+      return;
+    }
+    setAvisoPractica(null);
+    setAsignarAbierto((abierto) => !abierto);
+  };
+
+  const confirmarAsignacionPractica = async () => {
+    if (!onCrearPractica || !moduloElegido || creandoPractica) return;
+    setCreandoPractica(true);
+    setAvisoPractica(null);
+    try {
+      await onCrearPractica(moduloElegido, instrucciones, fechaFin);
+      const tituloMod = modulosParaTarea.find((m) => m.id === moduloElegido)?.titulo ?? 'el módulo';
+      setFechaFin('');
+      setInstrucciones('');
+      setAvisoPractica({ tipo: 'ok', texto: `Práctica «${tituloMod}» asignada a ${datos.nombreNino}.` });
+    } catch (e) {
+      setAvisoPractica({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo asignar la práctica.' });
+    } finally {
+      setCreandoPractica(false);
+    }
+  };
+
   const nombreCompleto = [datos.nombreNino, datos.apellidos].filter(Boolean).join(' ');
   const edad = edadYNacimiento(datos.fechaNacimiento, hoy);
   const tareas = historialCompleto ? ficha.historial : ficha.historial.slice(0, TAREAS_VISIBLES);
@@ -158,8 +212,167 @@ export const FichaPaciente = ({
             )}
           </View>
           {soloLectura ? null : (
-            <BotonPrincipal texto="Asignar nueva práctica" onPress={onAsignarPractica} testID="boton-asignar-practica" />
+            <BotonPrincipal
+              texto={asignarAbierto ? 'Ocultar asignación de práctica' : 'Asignar nueva práctica'}
+              onPress={abrirOCerrarAsignar}
+              testID="boton-asignar-practica"
+            />
           )}
+
+          {/* Desplegable inline de «Asignar nueva práctica»: se sincroniza en vivo con los módulos de abajo */}
+          {!soloLectura && asignarAbierto ? (
+            <View style={estilos.panelAsignar} testID="panel-asignar-practica">
+              <Text style={textos.cuerpoGrande}>Nueva práctica para {datos.nombreNino}</Text>
+
+              <View style={estilos.campoAsignar}>
+                <Text style={textos.cuerpoSemibold}>Módulo de la tarea</Text>
+                {modulosParaTarea.length === 0 ? (
+                  <Text style={textos.cuerpo}>No hay módulos disponibles para asignar.</Text>
+                ) : (
+                  <View style={estilos.desplegableContenedor}>
+                    {(() => {
+                      const actual = modulosParaTarea.find((m) => m.id === moduloElegido) ?? modulosParaTarea[0];
+                      const colorActual = colorBaseDePatron(patronDeModuloOAzar(actual.id, actual.titulo));
+                      return (
+                        <>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Seleccionar módulo de la tarea"
+                            accessibilityState={{ expanded: menuModuloAbierto }}
+                            testID="selector-modulo-ficha"
+                            disabled={creandoPractica}
+                            style={({ hovered }: any) => [
+                              estilos.selectorBoton,
+                              hovered && estilos.selectorBotonHover,
+                              menuModuloAbierto && estilos.selectorBotonAbierto,
+                            ]}
+                            onPress={() => setMenuModuloAbierto((v) => !v)}
+                          >
+                            <View style={[estilos.puntoColorModulo, { backgroundColor: colorActual }]} />
+                            <View style={estilos.flex}>
+                              <Text style={estilos.selectorTextoPrincipal} numberOfLines={1}>
+                                {actual.titulo}
+                              </Text>
+                            </View>
+                            {actual.terapeuta_id ? (
+                              <View style={estilos.etiquetaPersonal}>
+                                <Text style={estilos.textoEtiquetaPersonal}>Personal</Text>
+                              </View>
+                            ) : null}
+                            <Text style={[estilos.flechaSelector, menuModuloAbierto && estilos.flechaSelectorAbierta]}>
+                              ▾
+                            </Text>
+                          </Pressable>
+
+                          {menuModuloAbierto ? (
+                            <View style={estilos.menuDesplegable} testID="lista-modulos-ficha">
+                              {modulosParaTarea.map((m) => {
+                                const seleccionado = m.id === actual.id;
+                                const colorItem = colorBaseDePatron(patronDeModuloOAzar(m.id, m.titulo));
+                                const sub = subtituloDeModulo(patronDeModulo(m.titulo), m.objetivo);
+                                return (
+                                  <Pressable
+                                    key={m.id}
+                                    accessibilityRole="menuitem"
+                                    accessibilityState={{ selected: seleccionado }}
+                                    testID={`opcion-modulo-ficha-${m.id}`}
+                                    style={({ hovered }: any) => [
+                                      estilos.opcionDesplegable,
+                                      hovered && estilos.opcionDesplegableHover,
+                                      seleccionado && estilos.opcionDesplegableActiva,
+                                    ]}
+                                    onPress={() => {
+                                      setModuloElegido(m.id);
+                                      setMenuModuloAbierto(false);
+                                    }}
+                                  >
+                                    <View style={[estilos.puntoColorModulo, { backgroundColor: colorItem }]} />
+                                    <View style={estilos.opcionTextos}>
+                                      <View style={estilos.opcionFilaTitulo}>
+                                        <Text
+                                          style={[
+                                            estilos.opcionTitulo,
+                                            seleccionado && estilos.opcionTituloActivo,
+                                          ]}
+                                          numberOfLines={1}
+                                        >
+                                          {m.titulo}
+                                        </Text>
+                                        {m.terapeuta_id ? (
+                                          <View style={estilos.etiquetaPersonal}>
+                                            <Text style={estilos.textoEtiquetaPersonal}>Personal</Text>
+                                          </View>
+                                        ) : null}
+                                      </View>
+                                      {sub ? (
+                                        <Text style={estilos.opcionSubtitulo} numberOfLines={1}>
+                                          {sub}
+                                        </Text>
+                                      ) : null}
+                                    </View>
+                                    {seleccionado ? <Text style={estilos.marcaSeleccion}>✓</Text> : null}
+                                  </Pressable>
+                                );
+                              })}
+                            </View>
+                          ) : null}
+                        </>
+                      );
+                    })()}
+                  </View>
+                )}
+                <Text style={estilos.ayudaAsignar} testID="ayuda-modulos-tarea">
+                  {modulosAsignados.length > 0
+                    ? `Mostrando los ${modulosParaTarea.length} ${modulosParaTarea.length === 1 ? 'módulo asignado' : 'módulos asignados'} a ${datos.nombreNino}. Si cambias los módulos abajo, esta lista se actualiza al instante.`
+                    : 'Sin módulos específicos asignados: puedes elegir cualquier módulo común o personalizado.'}
+                </Text>
+              </View>
+
+              <CampoTexto
+                etiqueta="Fecha de fin"
+                placeholder="DD/MM/AAAA"
+                value={fechaFin}
+                onChangeText={setFechaFin}
+                editable={!creandoPractica}
+                testID="input-fecha-fin-practica"
+              />
+
+              <CampoTexto
+                etiqueta="Instrucciones para la familia (opcional)"
+                placeholder="Explica brevemente cómo realizar la práctica en casa..."
+                value={instrucciones}
+                onChangeText={setInstrucciones}
+                multiline
+                maxLength={1500}
+                editable={!creandoPractica}
+                style={estilos.areaInstrucciones}
+                testID="input-instrucciones-ficha"
+              />
+
+              {avisoPractica ? <Aviso {...avisoPractica} /> : null}
+
+              <View style={estilos.fila}>
+                <View style={estilos.flex}>
+                  <BotonSecundario
+                    texto="Cancelar"
+                    onPress={() => {
+                      setAsignarAbierto(false);
+                      setAvisoPractica(null);
+                    }}
+                    desactivado={creandoPractica}
+                  />
+                </View>
+                <View style={estilos.flex}>
+                  <BotonPrincipal
+                    texto={creandoPractica ? 'Asignando…' : 'Asignar tarea'}
+                    onPress={confirmarAsignacionPractica}
+                    desactivado={creandoPractica || !moduloElegido}
+                    testID="boton-confirmar-asignar-practica"
+                  />
+                </View>
+              </View>
+            </View>
+          ) : null}
         </View>
 
         {/* Módulos que trabaja: la flecha asigna o quita el módulo */}
@@ -288,6 +501,122 @@ const estilos = StyleSheet.create({
   notaConBorde: { borderBottomWidth: 1, borderBottomColor: colores.gris, paddingBottom: 24 },
   listaTareas: { gap: 16 },
   tarea: { flexDirection: 'row', gap: 16, minHeight: 38, borderBottomWidth: 1, borderBottomColor: colores.bordeCabecera },
+  panelAsignar: {
+    gap: 16,
+    padding: 20,
+    borderRadius: 16,
+    backgroundColor: colores.fondo,
+    borderWidth: 1,
+    borderColor: colores.bordeCabecera,
+  },
+  campoAsignar: { gap: 8 },
+  desplegableContenedor: { gap: 6 },
+  selectorBoton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 50,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colores.gris,
+    backgroundColor: colores.blanco,
+  },
+  selectorBotonHover: {
+    borderColor: colores.textoSecundario,
+  },
+  selectorBotonAbierto: {
+    borderColor: colores.verde,
+    borderWidth: 1.5,
+  },
+  puntoColorModulo: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  selectorTextoPrincipal: {
+    fontFamily: fuentes.semibold,
+    fontSize: 14,
+    color: colores.texto,
+  },
+  etiquetaPersonal: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: '#EBF8F4',
+  },
+  textoEtiquetaPersonal: {
+    fontFamily: fuentes.semibold,
+    fontSize: 11,
+    color: colores.verdeOscuro,
+  },
+  flechaSelector: {
+    fontSize: 18,
+    color: colores.textoSecundario,
+    lineHeight: 20,
+  },
+  flechaSelectorAbierta: {
+    color: colores.verde,
+    transform: [{ rotate: '180deg' }],
+  },
+  menuDesplegable: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DCE2E0',
+    backgroundColor: colores.blanco,
+    padding: 6,
+    gap: 4,
+    shadowColor: '#172D26',
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  opcionDesplegable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  opcionDesplegableHover: {
+    backgroundColor: colores.fondo,
+  },
+  opcionDesplegableActiva: {
+    backgroundColor: '#EBF8F4',
+  },
+  opcionTextos: {
+    flex: 1,
+    gap: 2,
+  },
+  opcionFilaTitulo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  opcionTitulo: {
+    fontFamily: fuentes.regular,
+    fontSize: 14,
+    color: colores.texto,
+  },
+  opcionTituloActivo: {
+    fontFamily: fuentes.semibold,
+    color: colores.verdeOscuro,
+  },
+  opcionSubtitulo: {
+    fontFamily: fuentes.regular,
+    fontSize: 12,
+    color: colores.grisOscuro,
+  },
+  marcaSeleccion: {
+    fontFamily: fuentes.bold,
+    fontSize: 15,
+    color: colores.verde,
+  },
+  ayudaAsignar: { ...textos.micro, color: colores.textoSecundario },
+  areaInstrucciones: { minHeight: 84, textAlignVertical: 'top' },
   carrusel: { gap: 16, paddingBottom: 12 },
   modulo: { width: 306, height: 246, padding: 24, borderRadius: 24, justifyContent: 'space-between', backgroundColor: colores.fondo },
   moduloAsignado: { backgroundColor: colores.amarilloSuave },

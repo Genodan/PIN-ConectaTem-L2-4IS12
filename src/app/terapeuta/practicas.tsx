@@ -1,31 +1,37 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PantallaTerapeuta } from '../../components/kairos/PantallaTerapeuta';
-import { CrearPractica } from '../../components/CrearPractica';
-import { GestionModulos } from '../../components/GestionModulos';
+import { GestionModulosKairos } from '../../components/kairos/GestionModulosKairos';
 import { useSesionTerapeuta } from '../../sesion/SesionTerapeuta';
-import { textos } from '../../tema/kairos';
+import { colores, textos } from '../../tema/kairos';
 
-// Pestaña «Prácticas». De momento reúne lo que ya existía (crear prácticas y gestionar módulos)
-// hasta que se implemente su pantalla nueva de Figma («ENCARGAR PRÁCTICA - TERAPEUTA»).
+// Pestaña «Prácticas» (interfaz KAIRÓS): creación y edición de módulos personalizados
+// con objetivo, ideas de materiales y vista previa del vídeo guía (enlace o archivo).
 export default function PracticasTerapeuta() {
-  const { terapeutaActual, datosVersion, alCambiarDatos } = useSesionTerapeuta();
+  const { terapeutaActual, alCambiarDatos } = useSesionTerapeuta();
 
   return (
     <PantallaTerapeuta pestana="practicas">
-      <Text style={[textos.titulo, styles.titulo]}>Prácticas</Text>
+      <View style={styles.cabecera}>
+        <Text style={textos.titulo}>Prepara el siguiente módulo</Text>
+        <Text style={styles.subtitulo}>
+          Crea o edita módulos personalizados con objetivo, ideas de materiales y vídeo guía de apoyo.
+        </Text>
+      </View>
+
       {!terapeutaActual ? (
         <Text style={textos.cuerpo}>Elige quién eres en «Inicio».</Text>
       ) : (
-        <View>
-          <CrearPractica terapeutaIdActual={terapeutaActual} recargarTrigger={datosVersion} />
-          <GestionModulos terapeutaIdActual={terapeutaActual} onModuloCambiado={alCambiarDatos} inicialmenteAbierto={false} />
-        </View>
+        <GestionModulosKairos
+          terapeutaIdActual={terapeutaActual}
+          onModuloCambiado={alCambiarDatos}
+        />
       )}
     </PantallaTerapeuta>
   );
 }
 
 const styles = StyleSheet.create({
-  titulo: { marginBottom: 24 },
+  cabecera: { gap: 6, marginBottom: 28 },
+  subtitulo: { ...textos.cuerpo, color: colores.textoSecundario },
 });

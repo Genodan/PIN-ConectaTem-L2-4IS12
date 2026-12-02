@@ -81,11 +81,13 @@ jest.mock('../src/services/pacientesTerapeutaService', () => ({
   traspasarPaciente: (...args: unknown[]) => mockTraspasar(...args),
 }));
 
+const mockCrearPractica = jest.fn(async () => ({ id: 't-nueva' }));
 jest.mock('../src/services/practicasService', () => ({
   obtenerModulos: jest.fn(async () => [
     { id: 'm1', titulo: 'Intención Comunicativa', objetivo: 'Objetivo largo 1', video_guia_url: null },
     { id: 'm2', titulo: 'El Espejo', objetivo: 'Objetivo largo 2', video_guia_url: null },
   ]),
+  crearPractica: (...args: unknown[]) => mockCrearPractica(...(args as [])),
 }));
 
 const mockAsignar = jest.fn(async () => undefined);
@@ -236,11 +238,53 @@ describe('Nueva interfaz · Pacientes · ficha', () => {
     expect(tareas).toHaveLength(5);
   });
 
-  it('«Asignar nueva práctica» lleva a la pestaña Prácticas', async () => {
+  it('la barra inferior muestra «Módulos» y el indicador deslizante animado', async () => {
+    await abrir();
+
+    expect(screen.getByText('Módulos')).toBeOnTheScreen();
+    expect(screen.getByTestId('indicador-navegacion-terapeuta')).toBeOnTheScreen();
+  });
+
+  it('«Asignar nueva práctica» abre el desplegable con módulo, fecha de fin y se actualiza al instante al asignar/desasignar módulos abajo', async () => {
     await abrir();
 
     await fireEvent.press(screen.getByTestId('boton-asignar-practica'));
-    expect(mockReplace).toHaveBeenCalledWith('/terapeuta/practicas');
+    const panel = await screen.findByTestId('panel-asignar-practica');
+
+    // Con solo «El Espejo» (m2) asignado, solo aparece ese módulo en el desplegable
+    expect(within(panel).getByTestId('input-fecha-fin-practica')).toBeOnTheScreen();
+    expect(within(panel).getByTestId('ayuda-modulos-tarea')).toHaveTextContent(/1 módulo asignado/);
+    await fireEvent.press(within(panel).getByTestId('selector-modulo-ficha'));
+    expect(within(panel).getByTestId('opcion-modulo-ficha-m2')).toBeOnTheScreen();
+    expect(within(panel).queryByTestId('opcion-modulo-ficha-m1')).toBeNull();
+
+    // Al asignar «Intención Comunicativa» (m1) en el carrusel de abajo con el desplegable abierto, se actualiza automáticamente
+    await fireEvent.press(screen.getByLabelText('Asignar el módulo «Intención Comunicativa»'));
+    expect(await within(panel).findByText(/2 módulos asignados/)).toBeOnTheScreen();
+    expect(within(panel).getByTestId('opcion-modulo-ficha-m1')).toBeOnTheScreen();
+    expect(within(panel).getByTestId('opcion-modulo-ficha-m2')).toBeOnTheScreen();
+
+    // Al desasignar TODOS los módulos con el desplegable abierto, pasan a estar disponibles todos los del terapeuta
+    await fireEvent.press(screen.getByLabelText('Quitar el módulo «Intención Comunicativa»'));
+    await fireEvent.press(screen.getByLabelText('Quitar el módulo «El Espejo»'));
+    expect(await within(panel).findByText(/Sin módulos específicos asignados/)).toBeOnTheScreen();
+    expect(within(panel).getByTestId('opcion-modulo-ficha-m1')).toBeOnTheScreen();
+    expect(within(panel).getByTestId('opcion-modulo-ficha-m2')).toBeOnTheScreen();
+
+    // Elegir módulo, rellenar fecha de fin e instrucciones y confirmar asignación
+    await fireEvent.press(within(panel).getByTestId('opcion-modulo-ficha-m1'));
+    await fireEvent.changeText(within(panel).getByTestId('input-fecha-fin-practica'), '20/12/2026');
+    await fireEvent.changeText(within(panel).getByTestId('input-instrucciones-ficha'), 'Practicar 5 minutos');
+    await fireEvent.press(within(panel).getByTestId('boton-confirmar-asignar-practica'));
+
+    expect(mockCrearPractica).toHaveBeenCalledWith({
+      terapeutaId: 'terapeuta-1',
+      pacienteId: 'p1',
+      moduloId: 'm1',
+      instrucciones: 'Practicar 5 minutos',
+    });
+    expect(await within(panel).findByText('Práctica «Intención Comunicativa» asignada a Niño.')).toBeOnTheScreen();
+    expect(mockAlCambiarDatos).toHaveBeenCalled();
   });
 
   it('carrusel de módulos: marca los asignados y la flecha asigna o quita', async () => {

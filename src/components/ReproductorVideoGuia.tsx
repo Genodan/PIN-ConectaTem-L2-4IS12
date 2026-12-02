@@ -68,6 +68,15 @@ export const ReproductorVideoGuia = ({ url }: ReproductorVideoGuiaProps) => {
         return;
       }
 
+      // 1b. Caso archivo local recién adjuntado antes de subir (blob:, file:, data:, content:)
+      if (/^(blob:|file:|data:|content:)/i.test(urlLimpia)) {
+        if (activo) {
+          setUriFinal(urlLimpia);
+          setCargando(false);
+        }
+        return;
+      }
+
       // 2. Caso URL externa directa (http/https)
       if (/^https?:\/\//i.test(urlLimpia)) {
         try {

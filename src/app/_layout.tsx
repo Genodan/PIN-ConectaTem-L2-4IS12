@@ -26,7 +26,7 @@ export default function RootLayout() {
           {/* Nueva interfaz de la terapeuta: cabecera y barra de navegación propias, sin la del navegador */}
           <Stack.Screen name="terapeuta/index" options={{ title: 'Inicio', headerShown: false }} />
           <Stack.Screen name="terapeuta/pacientes" options={{ title: 'Pacientes', headerShown: false }} />
-          <Stack.Screen name="terapeuta/practicas" options={{ title: 'Prácticas', headerShown: false }} />
+          <Stack.Screen name="terapeuta/practicas" options={{ title: 'Módulos', headerShown: false }} />
           <Stack.Screen name="terapeuta/evidencias" options={{ title: 'Evidencias', headerShown: false }} />
           <Stack.Screen name="terapeuta/mensajes" options={{ title: 'Mensajes', headerLeft: () => <FlechaVolver /> }} />
         </Stack>
