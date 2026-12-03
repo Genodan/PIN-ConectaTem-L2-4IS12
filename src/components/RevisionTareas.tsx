@@ -54,8 +54,9 @@ export const RevisionTareas = ({ terapeutaIdActual }: { terapeutaIdActual: strin
     try {
       const vistoEn = await marcarEntregaVistaPorLaTerapeuta(tareaId);
       setTareas((actuales) => actuales.map((t) => (t.id === tareaId ? { ...t, visto_por_terapeuta_en: vistoEn } : t)));
-    } catch {
+    } catch (error) {
       // Si no se puede guardar el «visto», la entrega sigue señalada como nueva, pero el vídeo ya se ha abierto
+      console.error('No se pudo marcar la entrega como vista:', error);
     }
   };
 

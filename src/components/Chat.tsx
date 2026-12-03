@@ -40,7 +40,8 @@ export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario,
     setMensajes([]);
     // UT 1139: quien tiene la conversación abierta lee los mensajes de la otra parte: se marcan como leídos
     // (así se apagan los indicadores de «mensajes nuevos»). Si falla, no se estorba a la conversación.
-    const marcarLeidos = () => marcarComoLeidos(pacienteId, terapeutaId, autor).catch(() => undefined);
+    const marcarLeidos = () =>
+      marcarComoLeidos(pacienteId, terapeutaId, autor).catch((e) => console.error('No se pudo marcar como leído:', e));
 
     obtenerMensajes(pacienteId, terapeutaId)
       .then((lista) => {

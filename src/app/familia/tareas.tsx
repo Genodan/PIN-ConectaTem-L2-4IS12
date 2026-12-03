@@ -145,7 +145,7 @@ export default function MisTareasFamilia() {
         setTareas((actuales) => actuales.map((t) => (t.id === tarea.id ? { ...t, visto_por_familia_en: vistoEn } : t))),
       )
       // Si no se puede guardar el «visto», la práctica se abre igual: solo seguirá señalada como nueva
-      .catch(() => undefined);
+      .catch((e) => console.error('No se pudo marcar la práctica como vista:', e));
   }, [tareaSeleccionada, tareas]);
 
   // Asignar el stream al elemento de vídeo en Web cuando se abre la cámara
