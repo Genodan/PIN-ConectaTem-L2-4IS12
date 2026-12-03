@@ -5,7 +5,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { PantallaTerapeuta } from '../../components/kairos/PantallaTerapeuta';
 import { BotonInvitarPaciente, PestanaListado, PestanasPacientes, TarjetaPacienteListado } from '../../components/kairos/ListadoPacientes';
 import { FichaPaciente } from '../../components/kairos/FichaPaciente';
-import { EditarPaciente, InvitarPaciente, NotasDelPaciente } from '../../components/kairos/VentanasPaciente';
+import { EditarPaciente, InvitarPaciente, MensajesDelPaciente, NotasDelPaciente } from '../../components/kairos/VentanasPaciente';
+import { useMensajesNoLeidos } from '../../hooks/useMensajesNoLeidos';
 import { useSesionTerapeuta } from '../../sesion/SesionTerapeuta';
 import {
   DatosPaciente,
@@ -29,7 +30,7 @@ import { colores, textos } from '../../tema/kairos';
 // Funciones que existían aquí y no salen en el diseño (asignar pacientes sin terapeuta, mensajes): ver docs/FUNCIONALIDADES.md
 
 const textoDeError = (e: unknown) => (e instanceof Error ? e.message : 'Error desconocido');
-type Ventana = 'editar' | 'invitar' | 'notas' | null;
+type Ventana = 'editar' | 'invitar' | 'notas' | 'mensajes' | null;
 
 export default function PacientesTerapeuta() {
   const { paciente: pacienteDeRuta } = useLocalSearchParams<{ paciente?: string }>();
@@ -58,6 +59,8 @@ export default function PacientesTerapeuta() {
   const [avisoModulos, setAvisoModulos] = useState<string | null>(null);
 
   const [ventana, setVentana] = useState<Ventana>(null);
+  // UT 1139: mensajes sin leer de la familia de cada paciente (se actualizan solos)
+  const { porConversacion: sinLeer } = useMensajesNoLeidos('terapeuta', terapeutaActual);
 
   // Si se llega desde «Ver ficha →» del inicio, se selecciona ese niño
   useEffect(() => {
@@ -269,6 +272,7 @@ export default function PacientesTerapeuta() {
                         onPress={() => seleccionar(p.id)}
                         detalle={textoUltimaActividad(p.ultimaActividad)}
                         progreso={p.progresoSemanal}
+                        mensajesSinLeer={sinLeer[p.id] ?? 0}
                       />
                     ))}
                   </View>
@@ -299,6 +303,8 @@ export default function PacientesTerapeuta() {
                 onEditar={() => setVentana('editar')}
                 onVerTodasLasNotas={() => setVentana('notas')}
                 onCrearPractica={alCrearPractica}
+                mensajesSinLeer={sinLeer[ficha.datos.id] ?? 0}
+                onVerMensajes={() => setVentana('mensajes')}
                 onCambiarModulo={cambiarModulo}
               />
             ) : !cargandoLista && (enArchivados ? archivados.length > 0 : lista.length > 0) ? (
@@ -320,6 +326,15 @@ export default function PacientesTerapeuta() {
               onCerrar={() => setVentana(null)}
               onGuardado={alGuardarDatos}
               onTraspasado={alTraspasar}
+            />
+          ) : null}
+          {terapeutaActual && !archivadoElegido ? (
+            <MensajesDelPaciente
+              visible={ventana === 'mensajes'}
+              nombre={ficha.datos.nombreNino}
+              pacienteId={ficha.datos.id}
+              terapeutaId={terapeutaActual}
+              onCerrar={() => setVentana(null)}
             />
           ) : null}
           <NotasDelPaciente

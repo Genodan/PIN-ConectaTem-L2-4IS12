@@ -27,6 +27,8 @@ export interface PracticaFamilia {
   instrucciones?: string | null;
   // Ruta del audio generado con IA de esas instrucciones (null si aún no existe)
   instrucciones_audio?: string | null;
+  // UT 1139: cuándo abrió la familia esta práctica por última vez (null = nunca: tarea nueva)
+  visto_por_familia_en?: string | null;
   modulos: ModuloPractica | null;
   feedback: FeedbackResumen | null;
 }
@@ -60,6 +62,7 @@ export const obtenerPracticasDelPaciente = async (pacienteId: string): Promise<P
       fecha_envio,
       instrucciones,
       instrucciones_audio,
+      visto_por_familia_en,
       modulos ( id, titulo, objetivo, video_guia_url, ideas_materiales ),
       feedbacks ( id, audio_url, enviado_en, fecha_evaluacion, insignia, transcripcion, resumen_estructurado, resumen_aprobado, resumen_escrito )
     `,
@@ -75,6 +78,28 @@ export const obtenerPracticasDelPaciente = async (pacienteId: string): Promise<P
     feedback: unoSolo(feedbacks),
   }));
 };
+
+// UT 1139 · Novedades para la familia. Se comparan las fechas de la propia práctica con el momento en que la
+// familia la abrió por última vez (visto_por_familia_en).
+type PracticaConNovedad = Pick<PracticaFamilia, 'estado' | 'visto_por_familia_en'> & {
+  feedback?: Pick<FeedbackResumen, 'enviado_en' | 'fecha_evaluacion'> | null;
+};
+
+// Tarea asignada que la familia todavía no ha abierto
+export const esTareaNueva = (practica: PracticaConNovedad): boolean =>
+  practica.estado === 'pendientes' && !practica.visto_por_familia_en;
+
+// Feedback ya enviado por la terapeuta (práctica «Con feedback») que la familia no ha visto: o no ha abierto
+// nunca la práctica, o el feedback se envió después de la última vez que la abrió. Un borrador no cuenta.
+export const esFeedbackNuevo = (practica: PracticaConNovedad): boolean => {
+  if (practica.estado !== 'evaluada' || !practica.feedback) return false;
+  if (!practica.visto_por_familia_en) return true;
+  const enviado = practica.feedback.enviado_en ?? practica.feedback.fecha_evaluacion;
+  return !!enviado && Date.parse(enviado) > Date.parse(practica.visto_por_familia_en);
+};
+
+export const tieneNovedad = (practica: PracticaConNovedad): boolean =>
+  esTareaNueva(practica) || esFeedbackNuevo(practica);
 
 // Agrupa las prácticas por módulo, en el orden del catálogo de módulos.
 // Dentro de cada módulo se mantiene el orden recibido (la más reciente primero).

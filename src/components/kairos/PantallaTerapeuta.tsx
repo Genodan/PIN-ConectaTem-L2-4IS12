@@ -8,7 +8,7 @@ import { NavegacionTerapeuta, PestanaTerapeuta } from './NavegacionTerapeuta';
 // Marco común de las pantallas de la terapeuta en la nueva interfaz: cabecera, contenido con scroll
 // y barra de navegación flotante abajo.
 export const PantallaTerapeuta = ({ pestana, children }: { pestana: PestanaTerapeuta; children: React.ReactNode }) => {
-  const { nombreActual } = useSesionTerapeuta();
+  const { nombreActual, terapeutaActual } = useSesionTerapeuta();
 
   return (
     <View style={styles.pantalla}>
@@ -16,7 +16,7 @@ export const PantallaTerapeuta = ({ pestana, children }: { pestana: PestanaTerap
       <ScrollView style={styles.scroll} contentContainerStyle={styles.contenido}>
         {children}
       </ScrollView>
-      <NavegacionTerapeuta activa={pestana} />
+      <NavegacionTerapeuta activa={pestana} terapeutaId={terapeutaActual} />
     </View>
   );
 };

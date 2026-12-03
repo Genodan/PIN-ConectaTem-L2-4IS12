@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { Image, ImageSource } from 'expo-image';
 import { colores, fuentes, textos } from '../../tema/kairos';
 import { CabeceraSeccion, ResumenIndicadores, avatarDe } from './BloquesInicioTerapeuta';
-import { Aviso, BotonPrincipal, BotonSecundario, CampoTexto } from './Comunes';
+import { Aviso, BotonPrincipal, BotonSecundario, CampoTexto, MensajesNuevos } from './Comunes';
 import { patronDeModulo } from '../../services/inicioTerapeutaService';
 import { colorBaseDePatron, patronDeModuloOAzar } from '../../services/inicioFamiliaService';
 import {
@@ -32,6 +32,9 @@ interface Props {
   soloLectura?: { traspasadoA: string; fecha: string } | null;
   onEditar: () => void;
   onVerTodasLasNotas: () => void;
+  // Mensajes con la familia (UT 1139): sin esta función no se muestra el botón
+  mensajesSinLeer?: number;
+  onVerMensajes?: () => void;
   onAsignarPractica?: () => void;
   onCrearPractica?: (moduloId: string, instrucciones: string, fechaFin: string) => Promise<void>;
   onCambiarModulo: (moduloId: string, asignar: boolean) => void;
@@ -47,6 +50,8 @@ export const FichaPaciente = ({
   soloLectura,
   onEditar,
   onVerTodasLasNotas,
+  mensajesSinLeer = 0,
+  onVerMensajes,
   onAsignarPractica,
   onCrearPractica,
   onCambiarModulo,
@@ -135,6 +140,18 @@ export const FichaPaciente = ({
             {edad ? <Text style={estilos.datoGris}>{edad}</Text> : null}
             <Text style={estilos.datoGris}>{`#${datos.identificador}`}</Text>
           </View>
+          {onVerMensajes && !soloLectura ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={mensajesSinLeer > 0 ? `Mensajes con la familia, ${mensajesSinLeer} nuevos` : 'Mensajes con la familia'}
+              testID="boton-mensajes-paciente"
+              style={[estilos.botonMensajes, mensajesSinLeer > 0 && estilos.botonMensajesNuevos]}
+              onPress={onVerMensajes}
+            >
+              <Text style={textos.cuerpoSemibold}>Mensajes</Text>
+              <MensajesNuevos cantidad={mensajesSinLeer} testID="mensajes-ficha" />
+            </Pressable>
+          ) : null}
         </View>
 
         <View style={estilos.contacto}>
@@ -473,6 +490,18 @@ const estilos = StyleSheet.create({
   filaNombre: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   nombre: { flex: 1, fontFamily: fuentes.bold, fontSize: 32, color: colores.texto },
   iconoEditar: { width: 32, height: 32 },
+  botonMensajes: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colores.verde,
+    backgroundColor: colores.blanco,
+  },
+  botonMensajesNuevos: { borderColor: colores.naranja, borderWidth: 2 },
   datoGris: { fontFamily: fuentes.bold, fontSize: 20, color: colores.gris },
   contacto: { gap: 12 },
   telefonos: { gap: 10 },

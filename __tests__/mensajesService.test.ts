@@ -1,10 +1,14 @@
 import {
   Mensaje,
   enviarMensaje,
+  marcarComoLeidos,
   obtenerConversacionesDeLaFamilia,
   obtenerConversacionesDeLaTerapeuta,
   obtenerMensajes,
+  obtenerNoLeidosDeLaFamilia,
+  obtenerNoLeidosDeLaTerapeuta,
   suscribirseAMensajes,
+  suscribirseANoLeidos,
   unirMensajes,
 } from '../src/services/mensajesService';
 import { supabase } from '../src/utils/supabase';
@@ -200,5 +204,109 @@ describe('Mensajes (UT 1095) - conversaciones', () => {
       ['p1', 'm2'],
       ['p3', null],
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// UT 1139 · Mensajes sin leer
+// ---------------------------------------------------------------------------------------------
+// Consulta de Supabase simulada: cada método devuelve la misma cadena y, al esperarla, entrega el resultado
+const consulta = (resultado: { data?: unknown; error?: { message: string } | null }) => {
+  const cadena: Record<string, jest.Mock> & { then?: unknown } = {};
+  for (const metodo of ['select', 'update', 'eq']) cadena[metodo] = jest.fn(() => cadena);
+  cadena.then = (alResolver: (r: unknown) => unknown) => Promise.resolve({ data: null, error: null, ...resultado }).then(alResolver);
+  return cadena;
+};
+
+describe('Mensajes sin leer (UT 1139)', () => {
+  it('la familia cuenta solo los mensajes sin leer de su terapeuta, agrupados por terapeuta', async () => {
+    const cadena = consulta({ data: [{ terapeuta_id: 'actual' }, { terapeuta_id: 'actual' }, { terapeuta_id: 'anterior' }] });
+    from.mockReturnValue(cadena);
+
+    const conteo = await obtenerNoLeidosDeLaFamilia('paciente-1');
+
+    expect(conteo).toEqual({ actual: 2, anterior: 1 });
+    expect(from).toHaveBeenCalledWith('mensajes');
+    expect(cadena.eq).toHaveBeenCalledWith('paciente_id', 'paciente-1');
+    expect(cadena.eq).toHaveBeenCalledWith('enviado_por', 'terapeuta');
+    expect(cadena.eq).toHaveBeenCalledWith('leido', false);
+  });
+
+  it('la terapeuta cuenta solo los mensajes sin leer que le escriben las familias, agrupados por paciente', async () => {
+    const cadena = consulta({ data: [{ paciente_id: 'p1' }, { paciente_id: 'p1' }, { paciente_id: 'p2' }] });
+    from.mockReturnValue(cadena);
+
+    const conteo = await obtenerNoLeidosDeLaTerapeuta('terapeuta-1');
+
+    expect(conteo).toEqual({ p1: 2, p2: 1 });
+    expect(cadena.eq).toHaveBeenCalledWith('terapeuta_id', 'terapeuta-1');
+    expect(cadena.eq).toHaveBeenCalledWith('enviado_por', 'paciente');
+    expect(cadena.eq).toHaveBeenCalledWith('leido', false);
+  });
+
+  it('sin mensajes sin leer, el conteo está vacío', async () => {
+    from.mockReturnValue(consulta({ data: [] }));
+    expect(await obtenerNoLeidosDeLaFamilia('paciente-1')).toEqual({});
+  });
+
+  it('una terapeuta que abre el chat marca como leídos solo los mensajes de la familia de esa conversación', async () => {
+    const cadena = consulta({});
+    from.mockReturnValue(cadena);
+
+    await marcarComoLeidos('paciente-1', 'terapeuta-1', 'terapeuta');
+
+    expect(cadena.update).toHaveBeenCalledWith({ leido: true });
+    expect(cadena.eq).toHaveBeenCalledWith('paciente_id', 'paciente-1');
+    expect(cadena.eq).toHaveBeenCalledWith('terapeuta_id', 'terapeuta-1');
+    expect(cadena.eq).toHaveBeenCalledWith('enviado_por', 'paciente');
+    expect(cadena.eq).toHaveBeenCalledWith('leido', false);
+  });
+
+  it('una familia que abre el chat marca como leídos los mensajes de la terapeuta', async () => {
+    const cadena = consulta({});
+    from.mockReturnValue(cadena);
+
+    await marcarComoLeidos('paciente-1', 'terapeuta-1', 'paciente');
+
+    expect(cadena.eq).toHaveBeenCalledWith('enviado_por', 'terapeuta');
+  });
+
+  it('si falla al marcar, lo dice', async () => {
+    from.mockReturnValue(consulta({ error: { message: 'sin permiso' } }));
+    await expect(marcarComoLeidos('paciente-1', 'terapeuta-1', 'paciente')).rejects.toThrow('sin permiso');
+  });
+
+  it('al marcar como leídos se avisa a quien escucha los indicadores, sin esperar al tiempo real', async () => {
+    channel.mockReturnValue({ on: jest.fn().mockReturnThis(), subscribe: jest.fn().mockReturnThis() });
+    const alCambiar = jest.fn();
+    const dejarDeEscuchar = suscribirseANoLeidos('paciente_id', 'paciente-1', alCambiar);
+    from.mockReturnValue(consulta({}));
+
+    await marcarComoLeidos('paciente-1', 'terapeuta-1', 'paciente');
+    expect(alCambiar).toHaveBeenCalledTimes(1);
+
+    dejarDeEscuchar();
+    await marcarComoLeidos('paciente-1', 'terapeuta-1', 'paciente');
+    expect(alCambiar).toHaveBeenCalledTimes(1);
+  });
+
+  it('escucha en tiempo real los cambios de mensajes de su paciente (nuevos o leídos) y deja de escuchar al salir', () => {
+    const on = jest.fn().mockReturnThis();
+    const canalFalso = { on, subscribe: jest.fn().mockReturnThis() };
+    channel.mockReturnValue(canalFalso);
+    const alCambiar = jest.fn();
+
+    const dejarDeEscuchar = suscribirseANoLeidos('terapeuta_id', 'terapeuta-1', alCambiar);
+
+    expect(on).toHaveBeenCalledWith(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'mensajes', filter: 'terapeuta_id=eq.terapeuta-1' },
+      expect.any(Function),
+    );
+    on.mock.calls[0][2]();
+    expect(alCambiar).toHaveBeenCalledTimes(1);
+
+    dejarDeEscuchar();
+    expect(removeChannel).toHaveBeenCalledWith(canalFalso);
   });
 });

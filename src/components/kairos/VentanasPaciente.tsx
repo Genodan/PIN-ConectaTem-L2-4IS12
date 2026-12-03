@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colores, textos } from '../../tema/kairos';
+import { Chat } from '../Chat';
 import { Aviso, BotonPrincipal, BotonSecundario, CampoTexto, VentanaKairos } from './Comunes';
 import {
   CambiosPaciente,
@@ -39,6 +40,34 @@ export const NotasDelPaciente = ({
         <Text style={textos.cuerpo}>{n.texto}</Text>
       </View>
     ))}
+  </VentanaKairos>
+);
+
+// ---- Mensajes con la familia de un niño (botón «Mensajes» de la ficha) · UT 1139 ----
+// El chat solo se monta con la ventana abierta: abrirla es lo que marca los mensajes como leídos.
+export const MensajesDelPaciente = ({
+  visible,
+  nombre,
+  pacienteId,
+  terapeutaId,
+  onCerrar,
+}: {
+  visible: boolean;
+  nombre: string;
+  pacienteId: string;
+  terapeutaId: string;
+  onCerrar: () => void;
+}) => (
+  <VentanaKairos visible={visible} titulo="Mensajes" subtitulo={`Familia de ${nombre}`} onCerrar={onCerrar} testID="mensajes-del-paciente">
+    {visible ? (
+      <Chat
+        pacienteId={pacienteId}
+        terapeutaId={terapeutaId}
+        autor="terapeuta"
+        nombreOtro={`Familia de ${nombre}`}
+        destinatario={`la familia de ${nombre}`}
+      />
+    ) : null}
   </VentanaKairos>
 );
 

@@ -169,3 +169,83 @@ export const obtenerConversacionesDeLaTerapeuta = async (terapeutaId: string): P
     }))
     .sort((a, b) => tiempo(b) - tiempo(a));
 };
+
+// ---------------------------------------------------------------------------------------------
+// UT 1139 · Mensajes sin leer (indicadores de «mensajes nuevos» en la navegación y en los listados)
+// Un mensaje está sin leer mientras su columna `leido` es false y lo ha escrito la otra parte.
+// ---------------------------------------------------------------------------------------------
+
+// Cuántos mensajes sin leer hay por conversación. La clave es la terapeuta (vista de la familia)
+// o el paciente (vista de la terapeuta).
+export type ConteoNoLeidos = Record<string, number>;
+
+const contarPor = (filas: Record<string, string>[], columna: string): ConteoNoLeidos => {
+  const conteo: ConteoNoLeidos = {};
+  for (const fila of filas) conteo[fila[columna]] = (conteo[fila[columna]] ?? 0) + 1;
+  return conteo;
+};
+
+// Familia: mensajes que le han escrito sus terapeutas y todavía no ha leído, por terapeuta
+export const obtenerNoLeidosDeLaFamilia = async (pacienteId: string): Promise<ConteoNoLeidos> => {
+  const { data, error } = await supabase
+    .from('mensajes')
+    .select('terapeuta_id')
+    .eq('paciente_id', pacienteId)
+    .eq('enviado_por', 'terapeuta')
+    .eq('leido', false);
+  if (error) throw new Error('No se pudieron contar los mensajes sin leer: ' + error.message);
+  return contarPor((data ?? []) as Record<string, string>[], 'terapeuta_id');
+};
+
+// Terapeuta: mensajes que le han escrito las familias y todavía no ha leído, por paciente
+export const obtenerNoLeidosDeLaTerapeuta = async (terapeutaId: string): Promise<ConteoNoLeidos> => {
+  const { data, error } = await supabase
+    .from('mensajes')
+    .select('paciente_id')
+    .eq('terapeuta_id', terapeutaId)
+    .eq('enviado_por', 'paciente')
+    .eq('leido', false);
+  if (error) throw new Error('No se pudieron contar los mensajes sin leer: ' + error.message);
+  return contarPor((data ?? []) as Record<string, string>[], 'paciente_id');
+};
+
+// Quien abre una conversación (`lector`) marca como leídos los mensajes que le escribió la otra parte
+export const marcarComoLeidos = async (pacienteId: string, terapeutaId: string, lector: AutorMensaje): Promise<void> => {
+  const { error } = await supabase
+    .from('mensajes')
+    .update({ leido: true })
+    .eq('paciente_id', pacienteId)
+    .eq('terapeuta_id', terapeutaId)
+    .eq('enviado_por', lector === 'paciente' ? 'terapeuta' : 'paciente')
+    .eq('leido', false);
+  if (error) throw new Error('No se pudieron marcar los mensajes como leídos: ' + error.message);
+  avisarCambioDeLeidos();
+};
+
+// Aviso interno: al marcar mensajes como leídos, los indicadores de esta misma pantalla se recalculan al momento
+// (el tiempo real avisa además a las demás pestañas y dispositivos).
+const oyentesDeLeidos = new Set<() => void>();
+const avisarCambioDeLeidos = () => oyentesDeLeidos.forEach((oyente) => oyente());
+
+let contadorDeCanales = 0;
+
+// Tiempo real: avisa cada vez que llega un mensaje nuevo o se marca uno como leído, para recalcular los indicadores.
+// `columna` es el filtro de la vista: la familia escucha por paciente y la terapeuta por terapeuta.
+export const suscribirseANoLeidos = (
+  columna: 'paciente_id' | 'terapeuta_id',
+  id: string,
+  alCambiar: () => void,
+): (() => void) => {
+  oyentesDeLeidos.add(alCambiar);
+  const canal = supabase
+    .channel(`no-leidos-${columna}-${id}-${++contadorDeCanales}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'mensajes', filter: `${columna}=eq.${id}` }, () =>
+      alCambiar(),
+    )
+    .subscribe();
+
+  return () => {
+    oyentesDeLeidos.delete(alCambiar);
+    supabase.removeChannel(canal);
+  };
+};

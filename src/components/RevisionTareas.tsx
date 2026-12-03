@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Linking, TouchableOpacity, Alert } from 'react-native';
 import { obtenerTareasCompletadas, obtenerUrlVideo } from '../services/tareasService';
+import { marcarEntregaVistaPorLaTerapeuta, suscribirseANovedades } from '../services/novedadesService';
+import { colores } from '../tema/kairos';
 import { DarFeedback } from './DarFeedback';
 
 export const RevisionTareas = ({ terapeutaIdActual }: { terapeutaIdActual: string }) => {
@@ -8,16 +10,17 @@ export const RevisionTareas = ({ terapeutaIdActual }: { terapeutaIdActual: strin
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
 
-  const cargarTareas = async () => {
+  // silenciosa: se recarga la bandeja sin cambiarla por el indicador de carga, para no perder lo que se esté escribiendo
+  const cargarTareas = async ({ silenciosa = false }: { silenciosa?: boolean } = {}) => {
     if (!terapeutaIdActual) return;
-    setCargando(true);
+    if (!silenciosa) setCargando(true);
     try {
       const datos = await obtenerTareasCompletadas(terapeutaIdActual);
       setTareas(datos || []);
     } catch (error: any) {
-      Alert.alert('Error', error.message);
+      if (!silenciosa) Alert.alert('Error', error.message);
     } finally {
-      setCargando(false);
+      if (!silenciosa) setCargando(false);
     }
   };
 
@@ -27,6 +30,12 @@ export const RevisionTareas = ({ terapeutaIdActual }: { terapeutaIdActual: strin
     cargarTareas();
   }, [terapeutaIdActual]);
 
+  // UT 1139: si una familia envía una práctica con la bandeja abierta, aparece sin recargar la pantalla
+  useEffect(() => {
+    if (!terapeutaIdActual) return;
+    return suscribirseANovedades('terapeuta_id', terapeutaIdActual, () => cargarTareas({ silenciosa: true }));
+  }, [terapeutaIdActual]);
+
   // UT 1099: tras enviar el feedback, la práctica sale de la bandeja
   const alEnviarFeedback = () => {
     setAviso('Feedback enviado. La práctica pasa a «Con feedback».');
@@ -34,11 +43,19 @@ export const RevisionTareas = ({ terapeutaIdActual }: { terapeutaIdActual: strin
   };
 
   // El vídeo está en un bucket privado: se pide una URL temporal justo al abrirlo
-  const abrirVideo = async (videoUrl: string) => {
+  // UT 1139: abrir el vídeo de una entrega es abrir la entrega: deja de contar como nueva
+  const abrirVideo = async (tareaId: string, videoUrl: string) => {
     try {
       await Linking.openURL(await obtenerUrlVideo(videoUrl));
     } catch (error: any) {
       Alert.alert('Error', error.message);
+      return;
+    }
+    try {
+      const vistoEn = await marcarEntregaVistaPorLaTerapeuta(tareaId);
+      setTareas((actuales) => actuales.map((t) => (t.id === tareaId ? { ...t, visto_por_terapeuta_en: vistoEn } : t)));
+    } catch {
+      // Si no se puede guardar el «visto», la entrega sigue señalada como nueva, pero el vídeo ya se ha abierto
     }
   };
 
@@ -60,13 +77,22 @@ export const RevisionTareas = ({ terapeutaIdActual }: { terapeutaIdActual: strin
             ? new Date(tarea.fecha_envio).toLocaleDateString() 
             : 'Reciente';
 
+          const esNueva = !tarea.visto_por_terapeuta_en;
+
           return (
-            <View key={tarea.id} style={styles.tarjeta}>
+            <View key={tarea.id} testID="entrega-practica" style={[styles.tarjeta, esNueva && styles.tarjetaNueva]}>
               <View style={styles.cabeceraTarjeta}>
                 <Text style={styles.paciente}>
                   Niño: {paciente?.nombre_nino} ({paciente?.nombre_familia})
                 </Text>
-                <Text style={styles.estadoBadge}>Por revisar</Text>
+                <View style={styles.badges}>
+                  {esNueva && (
+                    <Text testID="entrega-nueva" style={styles.badgeNueva}>
+                      Nueva
+                    </Text>
+                  )}
+                  <Text style={styles.estadoBadge}>Por revisar</Text>
+                </View>
               </View>
               
               <Text style={styles.modulo}>Módulo: {modulo?.titulo}</Text>
@@ -75,7 +101,7 @@ export const RevisionTareas = ({ terapeutaIdActual }: { terapeutaIdActual: strin
               {tarea.video_url && (
                 <TouchableOpacity 
                   style={styles.botonVideo} 
-                  onPress={() => abrirVideo(tarea.video_url)}
+                  onPress={() => abrirVideo(tarea.id, tarea.video_url)}
                 >
                   <Text style={styles.textoBotonVideo}>▶️ Ver vídeo de la práctica</Text>
                 </TouchableOpacity>
@@ -97,6 +123,10 @@ const styles = StyleSheet.create({
   textoVacio: { fontStyle: 'italic', color: '#666' },
   tarjeta: { backgroundColor: '#fff', padding: 15, borderRadius: 8, marginBottom: 10, elevation: 2, borderWidth: 1, borderColor: '#e6e6e6' },
   cabeceraTarjeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  // UT 1139: entrega nueva, sin abrir, con el naranja de la marca
+  tarjetaNueva: { borderColor: colores.naranja, borderWidth: 2 },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  badgeNueva: { color: '#fff', fontWeight: 'bold', fontSize: 12, backgroundColor: colores.naranja, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
   paciente: { fontWeight: 'bold', fontSize: 16, color: '#333' },
   estadoBadge: { color: '#004085', fontWeight: 'bold', fontSize: 12, backgroundColor: '#cce5ff', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
   modulo: { color: '#555', marginBottom: 4 },

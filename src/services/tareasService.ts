@@ -114,6 +114,7 @@ export const obtenerTareasCompletadas = async (terapeutaId: string) => {
       estado,
       video_url,
       fecha_envio,
+      visto_por_terapeuta_en,
       pacientes (
         nombre_nino,
         nombre_familia

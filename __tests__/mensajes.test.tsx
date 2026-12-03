@@ -37,6 +37,7 @@ jest.mock('../src/services/mensajesService', () => ({
     mockMensajes.push(nuevo);
     return nuevo;
   }),
+  marcarComoLeidos: jest.fn(async () => undefined),
   suscribirseAMensajes: jest.fn((_p: string, _t: string, alRecibir: (m: Mensaje) => void) => {
     mockAvisarNuevo = alRecibir;
     return () => {

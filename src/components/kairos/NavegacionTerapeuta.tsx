@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
 import { Href, useRouter } from 'expo-router';
+import { useMensajesNoLeidos } from '../../hooks/useMensajesNoLeidos';
+import { useNovedadesDePracticas } from '../../hooks/useNovedadesDePracticas';
 import { colores, fuentes } from '../../tema/kairos';
 
 export type PestanaTerapeuta = 'inicio' | 'pacientes' | 'practicas' | 'evidencias';
@@ -20,8 +22,12 @@ const GAP_PESTANAS = 6;
 let ultimoIndiceActivo = 0;
 
 // Barra de navegación flotante con animación deslizante (Figma: «Navegación flotante · Desktop · Terapeuta»)
-export const NavegacionTerapeuta = ({ activa }: { activa: PestanaTerapeuta }) => {
+export const NavegacionTerapeuta = ({ activa, terapeutaId }: { activa: PestanaTerapeuta; terapeutaId?: string | null }) => {
   const router = useRouter();
+  // UT 1139: punto en «Pacientes» (donde está la ficha con los mensajes) mientras haya mensajes de familias sin leer
+  const { total: mensajesSinLeer } = useMensajesNoLeidos('terapeuta', terapeutaId);
+  // UT 1139: punto en «Evidencias» mientras haya prácticas enviadas por las familias sin abrir
+  const { total: entregasNuevas } = useNovedadesDePracticas('terapeuta', terapeutaId);
   const indiceActivo = Math.max(0, PESTANAS.findIndex((p) => p.clave === activa));
   const [anchoBarra, setAnchoBarra] = useState(640);
 
@@ -93,10 +99,25 @@ export const NavegacionTerapeuta = ({ activa }: { activa: PestanaTerapeuta }) =>
               accessibilityRole="tab"
               accessibilityState={{ selected: esActiva }}
               testID={`pestana-${clave}`}
+              accessibilityLabel={
+                clave === 'pacientes' && mensajesSinLeer > 0
+                  ? `${texto}, mensajes nuevos`
+                  : clave === 'evidencias' && entregasNuevas > 0
+                    ? `${texto}, entregas nuevas`
+                    : undefined
+              }
               style={styles.pestana}
               onPress={() => navegarA(clave, ruta, idx)}
             >
-              <Image source={icono} style={styles.icono} contentFit="contain" />
+              <View style={styles.envolturaIcono}>
+                <Image source={icono} style={styles.icono} contentFit="contain" />
+                {clave === 'pacientes' && mensajesSinLeer > 0 ? (
+                  <View testID="indicador-mensajes-nuevos" style={styles.puntoNuevo} />
+                ) : null}
+                {clave === 'evidencias' && entregasNuevas > 0 ? (
+                  <View testID="indicador-entregas-nuevas" style={styles.puntoNuevo} />
+                ) : null}
+              </View>
               <Text style={[styles.texto, esActiva && styles.textoActivo]}>{texto}</Text>
             </Pressable>
           );
@@ -142,7 +163,19 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     zIndex: 1,
   },
+  envolturaIcono: { width: 18, height: 18 },
   icono: { width: 18, height: 18 },
+  puntoNuevo: {
+    position: 'absolute',
+    top: -4,
+    right: -5,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colores.naranja,
+    borderWidth: 1.5,
+    borderColor: colores.blanco,
+  },
   texto: { fontFamily: fuentes.navRegular, fontSize: 14, lineHeight: 20, color: '#000' },
   textoActivo: { fontFamily: fuentes.navSemibold },
 });

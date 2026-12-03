@@ -4,6 +4,7 @@ import {
   AutorMensaje,
   Mensaje,
   enviarMensaje,
+  marcarComoLeidos,
   obtenerMensajes,
   suscribirseAMensajes,
   unirMensajes,
@@ -37,19 +38,29 @@ export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario,
     setCargando(true);
     setError(null);
     setMensajes([]);
+    // UT 1139: quien tiene la conversación abierta lee los mensajes de la otra parte: se marcan como leídos
+    // (así se apagan los indicadores de «mensajes nuevos»). Si falla, no se estorba a la conversación.
+    const marcarLeidos = () => marcarComoLeidos(pacienteId, terapeutaId, autor).catch(() => undefined);
+
     obtenerMensajes(pacienteId, terapeutaId)
-      .then((lista) => activo && setMensajes((actuales) => unirMensajes(actuales, lista)))
+      .then((lista) => {
+        if (!activo) return;
+        setMensajes((actuales) => unirMensajes(actuales, lista));
+        marcarLeidos();
+      })
       .catch((e) => activo && setError(textoDeError(e)))
       .finally(() => activo && setCargando(false));
 
     const dejarDeEscuchar = suscribirseAMensajes(pacienteId, terapeutaId, (nuevo) => {
-      if (activo) setMensajes((actuales) => unirMensajes(actuales, [nuevo]));
+      if (!activo) return;
+      setMensajes((actuales) => unirMensajes(actuales, [nuevo]));
+      if (nuevo.enviado_por !== autor) marcarLeidos();
     });
     return () => {
       activo = false;
       dejarDeEscuchar();
     };
-  }, [pacienteId, terapeutaId]);
+  }, [pacienteId, terapeutaId, autor]);
 
   const enviar = async () => {
     setEnviando(true);

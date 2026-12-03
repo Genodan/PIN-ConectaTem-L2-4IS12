@@ -19,11 +19,15 @@ import { obtenerTodosLosPacientes, enviarPractica } from '../../services/tareasS
 import {
   PracticaFamilia,
   agruparPorModulo,
+  esFeedbackNuevo,
+  esTareaNueva,
+  tieneNovedad,
   obtenerPracticasDelPaciente,
   practicaConFeedbackMasReciente,
   ordenarPorFechaAsignacion,
   textoEstado,
 } from '../../services/panelFamiliaService';
+import { marcarPracticaVistaPorLaFamilia } from '../../services/novedadesService';
 import { FeedbackDePractica } from '../../components/FeedbackDePractica';
 import { RepetirPractica } from '../../components/RepetirPractica';
 import { EscucharInstrucciones } from '../../components/EscucharInstrucciones';
@@ -72,6 +76,10 @@ export default function MisTareasFamilia() {
   const [verHistorial, setVerHistorial] = useState(false);
   const [tareas, setTareas] = useState<PracticaFamilia[]>([]);
   const [tareaSeleccionada, setTareaSeleccionada] = useState<string | null>(null);
+  // UT 1139: al abrir una práctica se marca como vista, pero su feedback sigue señalado como nuevo mientras
+  // esté abierta (la pestaña «Feedback» lleva su punto); al volver a abrirla más tarde ya no lo está
+  const [feedbackNuevoAlAbrir, setFeedbackNuevoAlAbrir] = useState<string | null>(null);
+  const practicaVistaRef = useRef<string | null>(null);
   const [archivoSeleccionado, setArchivoSeleccionado] = useState<{
     uri: string;
     name: string;
@@ -119,6 +127,26 @@ export default function MisTareasFamilia() {
       setTareaSeleccionada(params.tareaId);
     }
   }, [params.tareaId, tareas]);
+
+  // UT 1139: abrir una práctica (desde la lista o desde «Inicio») la marca como vista por la familia
+  useEffect(() => {
+    if (!tareaSeleccionada) {
+      practicaVistaRef.current = null;
+      setFeedbackNuevoAlAbrir(null);
+      return;
+    }
+    const tarea = tareas.find((t) => t.id === tareaSeleccionada);
+    if (!tarea || practicaVistaRef.current === tareaSeleccionada) return;
+    practicaVistaRef.current = tareaSeleccionada;
+    setFeedbackNuevoAlAbrir(esFeedbackNuevo(tarea) ? tarea.id : null);
+    if (!tieneNovedad(tarea)) return;
+    marcarPracticaVistaPorLaFamilia(tarea.id)
+      .then((vistoEn) =>
+        setTareas((actuales) => actuales.map((t) => (t.id === tarea.id ? { ...t, visto_por_familia_en: vistoEn } : t))),
+      )
+      // Si no se puede guardar el «visto», la práctica se abre igual: solo seguirá señalada como nueva
+      .catch(() => undefined);
+  }, [tareaSeleccionada, tareas]);
 
   // Asignar el stream al elemento de vídeo en Web cuando se abre la cámara
   useEffect(() => {
@@ -399,11 +427,16 @@ export default function MisTareasFamilia() {
   // Tarjeta de una práctica en la lista (módulo, fecha y estado). Al pulsarla se abre la práctica entera.
   // La usan la vista por módulos y el historial.
   const tarjetaDePractica = (tarea: PracticaFamilia) => {
-    const esLaMasReciente = masReciente?.id === tarea.id;
+    const tareaNueva = esTareaNueva(tarea);
+    const feedbackNuevo = esFeedbackNuevo(tarea);
     const modulo = tarea.modulos;
 
     return (
-      <View key={tarea.id} style={styles.tarjetaTarea} testID="tarjeta-practica">
+      <View
+        key={tarea.id}
+        style={[styles.tarjetaTarea, (tareaNueva || feedbackNuevo) && styles.tarjetaConNovedad]}
+        testID="tarjeta-practica"
+      >
         <TouchableOpacity
           style={styles.cabeceraTarea}
           accessibilityRole="button"
@@ -411,7 +444,12 @@ export default function MisTareasFamilia() {
         >
           <Text style={styles.tituloModulo}>{modulo?.titulo || 'Módulo asignado'}</Text>
           <View style={styles.badges}>
-            {esLaMasReciente && <Text style={styles.badgeNuevo}>Feedback nuevo</Text>}
+            {tareaNueva && (
+              <Text testID="novedad-tarea-nueva" style={[styles.badgeNuevo, styles.badgeTareaNueva]}>
+                Tarea nueva
+              </Text>
+            )}
+            {feedbackNuevo && <Text style={styles.badgeNuevo}>Feedback nuevo</Text>}
             <Text
               style={[
                 styles.estadoBadge,
@@ -444,7 +482,7 @@ export default function MisTareasFamilia() {
     // El feedback solo se enseña cuando la terapeuta ya lo ha enviado («Con feedback»): mientras la práctica
     // está «Enviada», la fila de feedback es un borrador y la familia no debe verlo ni oírlo
     const feedbackVisible = tarea.estado === 'evaluada' && tarea.feedback ? tarea.feedback : null;
-    const feedbackNuevo = !!feedbackVisible && masReciente?.id === tarea.id;
+    const feedbackNuevo = !!feedbackVisible && feedbackNuevoAlAbrir === tarea.id;
     const enviadaEl = tarea.fecha_envio ? ` el ${new Date(tarea.fecha_envio).toLocaleDateString('es-ES')}` : '';
 
     return (
@@ -703,7 +741,7 @@ export default function MisTareasFamilia() {
           <View style={styles.tarjetaUltimoFeedback}>
             <View style={styles.cabeceraTarea}>
               <Text style={styles.tituloSeccion}>Feedback más reciente</Text>
-              <Text style={styles.badgeNuevo}>Nuevo</Text>
+              {esFeedbackNuevo(masReciente) && <Text style={styles.badgeNuevo}>Nuevo</Text>}
             </View>
             <Text style={styles.tituloModulo}>{masReciente.modulos?.titulo || 'Módulo asignado'}</Text>
             <FeedbackDePractica feedback={masReciente.feedback} />
@@ -777,14 +815,24 @@ export default function MisTareasFamilia() {
         ) : tareas.length === 0 ? (
           <Text style={styles.textoVacio}>Todavía no hay prácticas asignadas para este paciente.</Text>
         ) : (
-          grupos.map((grupo) => (
-            <View key={grupo.moduloId} style={styles.grupoModulo}>
-              <Text style={styles.tituloGrupo}>
-                {`Módulo: ${grupo.titulo} (${grupo.practicas.length} ${grupo.practicas.length === 1 ? 'práctica' : 'prácticas'})`}
-              </Text>
-              {grupo.practicas.map(tarjetaDePractica)}
-            </View>
-          ))
+          grupos.map((grupo) => {
+            const nuevas = grupo.practicas.filter(tieneNovedad).length;
+            return (
+              <View key={grupo.moduloId} style={styles.grupoModulo}>
+                <View style={styles.filaTituloGrupo}>
+                  <Text style={styles.tituloGrupo}>
+                    {`Módulo: ${grupo.titulo} (${grupo.practicas.length} ${grupo.practicas.length === 1 ? 'práctica' : 'prácticas'})`}
+                  </Text>
+                  {nuevas > 1 && (
+                    <Text testID="novedades-modulo" style={styles.contadorModulo}>
+                      {`${nuevas} nuevas`}
+                    </Text>
+                  )}
+                </View>
+                {grupo.practicas.map(tarjetaDePractica)}
+              </View>
+            );
+          })
         )}
 
         {ventanasDeGrabacion}
@@ -849,7 +897,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   grupoModulo: { marginBottom: 10 },
-  tituloGrupo: { fontSize: 15, fontWeight: 'bold', color: '#0050b3', marginBottom: 8 },
+  filaTituloGrupo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+  tituloGrupo: { fontSize: 15, fontWeight: 'bold', color: '#0050b3' },
+  // UT 1139: lo nuevo se señala con el naranja de la marca, igual que los puntos de la barra de navegación
+  contadorModulo: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 12,
+    backgroundColor: colores.naranja,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  tarjetaConNovedad: { borderColor: colores.naranja, borderWidth: 2 },
+  badgeTareaNueva: { backgroundColor: colores.naranja },
   badges: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   badgeNuevo: {
     color: '#fff',

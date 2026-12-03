@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { colores, fuentes, textos } from '../../tema/kairos';
 import { avatarDe } from './BloquesInicioTerapeuta';
+import { MensajesNuevos } from './Comunes';
 
 // Columna izquierda de «Pacientes» (Figma: «Listado de pacientes»)
 
@@ -46,20 +47,23 @@ export const TarjetaPacienteListado = ({
   onPress,
   detalle,
   progreso,
+  mensajesSinLeer = 0,
 }: {
   paciente: { id: string; nombre: string };
   seleccionado: boolean;
   onPress: () => void;
   detalle: string;
   progreso: number | null;
+  // Mensajes de su familia sin leer (UT 1139): la tarjeta se resalta con punto y contador
+  mensajesSinLeer?: number;
 }) => {
   const tarjeta = (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: seleccionado }}
-      accessibilityLabel={`${paciente.nombre}${seleccionado ? ', seleccionado' : ''}`}
+      accessibilityLabel={`${paciente.nombre}${seleccionado ? ', seleccionado' : ''}${mensajesSinLeer > 0 ? `, ${mensajesSinLeer} mensajes nuevos` : ''}`}
       testID="paciente-listado"
-      style={estilos.tarjeta}
+      style={[estilos.tarjeta, mensajesSinLeer > 0 && estilos.tarjetaConMensajes]}
       onPress={onPress}
     >
       <View style={estilos.fila}>
@@ -69,6 +73,7 @@ export const TarjetaPacienteListado = ({
             <Text style={estilos.nombre} numberOfLines={1}>
               {paciente.nombre}
             </Text>
+            <MensajesNuevos cantidad={mensajesSinLeer} testID="mensajes-listado" />
             <Text style={textos.cuerpo}>{seleccionado ? 'Seleccionado' : 'Ver ficha →'}</Text>
           </View>
           <Text style={textos.cuerpo}>{detalle}</Text>
@@ -104,6 +109,7 @@ const estilos = StyleSheet.create({
   textoInvitar: { fontFamily: fuentes.semibold, fontSize: 18, color: colores.grisOscuro },
   marcaSeleccion: { paddingLeft: 16, borderRadius: 16, backgroundColor: colores.amarillo },
   tarjeta: { gap: 8, padding: 20, borderRadius: 16, backgroundColor: colores.blanco },
+  tarjetaConMensajes: { borderWidth: 2, borderColor: colores.naranja },
   avatar: { width: 56, height: 56, borderRadius: 10 },
   identidad: { flex: 1, gap: 8 },
   filaNombre: { flexDirection: 'row', alignItems: 'center', gap: 8 },

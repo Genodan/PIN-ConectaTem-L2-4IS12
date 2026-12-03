@@ -132,6 +132,17 @@ export const BotonSecundario = ({
   );
 };
 
+// ---- Punto y contador de mensajes nuevos (UT 1139): no se dibuja nada si no hay ninguno ----
+export const MensajesNuevos = ({ cantidad, testID }: { cantidad: number; testID: string }) =>
+  cantidad > 0 ? (
+    <View style={estilos.mensajesNuevos}>
+      <View testID={`${testID}-punto`} style={estilos.puntoNuevo} />
+      <Text testID={`${testID}-contador`} style={textos.cuerpoSemibold}>
+        {cantidad}
+      </Text>
+    </View>
+  ) : null;
+
 // ---- Aviso de resultado (ok / error) ----
 export const Aviso = ({ tipo, texto }: { tipo: 'ok' | 'error'; texto: string }) => (
   <Text style={[textos.cuerpo, tipo === 'error' && estilos.textoError]} accessibilityLiveRegion="polite">
@@ -175,5 +186,7 @@ const estilos = StyleSheet.create({
   botonSecundario: { height: 52, paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   textoBotonSecundario: { fontFamily: fuentes.semibold, fontSize: 14 },
   desactivado: { opacity: 0.4 },
+  mensajesNuevos: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  puntoNuevo: { width: 10, height: 10, borderRadius: 5, backgroundColor: colores.naranja },
   textoError: { color: colores.naranja },
 });
