@@ -85,6 +85,8 @@ export default function MisTareasFamilia() {
   // Estados para grabación y modal de notificación
   const [modalNotificacionVisible, setModalNotificacionVisible] = useState(false);
   const [grabandoEnWeb, setGrabandoEnWeb] = useState(false);
+  // Con la cámara frontal la vista previa se muestra como un espejo (como la cámara del teléfono); el vídeo grabado no se voltea
+  const [camaraFrontal, setCamaraFrontal] = useState(true);
   const [tiempoGrabacion, setTiempoGrabacion] = useState(0);
 
   const mediaRecorderRef = useRef<any>(null);
@@ -249,6 +251,9 @@ export default function MisTareasFamilia() {
       });
 
       streamRef.current = stream;
+      // Cámara trasera = sin espejo; la frontal y las webcams (sin dato) = espejo
+      const ajustes = stream.getVideoTracks?.()[0]?.getSettings?.() ?? {};
+      setCamaraFrontal(ajustes.facingMode !== 'environment');
       setGrabandoEnWeb(true);
       setTiempoGrabacion(0);
       chunksRef.current = [];
@@ -667,6 +672,7 @@ export default function MisTareasFamilia() {
                   height: '100%',
                   backgroundColor: '#000',
                   objectFit: 'cover',
+                  transform: camaraFrontal ? 'scaleX(-1)' : 'none',
                 },
               })}
             <View style={styles.camaraBarraSuperior}>
@@ -722,6 +728,7 @@ export default function MisTareasFamilia() {
                     backgroundColor: '#000',
                     borderRadius: 8,
                     objectFit: 'cover',
+                    transform: camaraFrontal ? 'scaleX(-1)' : 'none',
                   },
                 })}
             </View>
