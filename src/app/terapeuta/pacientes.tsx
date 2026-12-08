@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { PantallaTerapeuta } from '../../components/kairos/PantallaTerapeuta';
@@ -7,6 +7,7 @@ import { BotonInvitarPaciente, PestanaListado, PestanasPacientes, TarjetaPacient
 import { FichaPaciente } from '../../components/kairos/FichaPaciente';
 import { EditarPaciente, InvitarPaciente, MensajesDelPaciente, NotasDelPaciente } from '../../components/kairos/VentanasPaciente';
 import { useMensajesNoLeidos } from '../../hooks/useMensajesNoLeidos';
+import { ZONA_TACTIL_MINIMA, useEsMovil } from '../../hooks/useEsMovil';
 import { useSesionTerapeuta } from '../../sesion/SesionTerapeuta';
 import {
   DatosPaciente,
@@ -35,6 +36,9 @@ type Ventana = 'editar' | 'invitar' | 'notas' | 'mensajes' | null;
 export default function PacientesTerapeuta() {
   const { paciente: pacienteDeRuta } = useLocalSearchParams<{ paciente?: string }>();
   const { terapeutaActual, datosVersion, alCambiarDatos } = useSesionTerapeuta();
+  const esMovil = useEsMovil();
+  // Móvil: o se ve el listado o se ve la ficha del niño elegido (con «← Pacientes» para volver)
+  const [fichaAbierta, setFichaAbierta] = useState(!!pacienteDeRuta);
 
   const [lista, setLista] = useState<PacienteDelListado[]>([]);
   const [cargandoLista, setCargandoLista] = useState(false);
@@ -47,7 +51,10 @@ export default function PacientesTerapeuta() {
   // Niño seleccionado en cada pestaña
   const [elegidos, setElegidos] = useState<Record<PestanaListado, string | null>>({ principales: pacienteDeRuta ?? null, archivados: null });
   const seleccionado = elegidos[pestana];
-  const seleccionar = (id: string | null) => setElegidos((e) => ({ ...e, [pestana]: id }));
+  const seleccionar = (id: string | null) => {
+    setElegidos((e) => ({ ...e, [pestana]: id }));
+    if (id) setFichaAbierta(true);
+  };
 
   const [ficha, setFicha] = useState<DatosFicha | null>(null);
   const [cargandoFicha, setCargandoFicha] = useState(false);
@@ -67,6 +74,7 @@ export default function PacientesTerapeuta() {
     if (pacienteDeRuta) {
       setPestana('principales');
       setElegidos((e) => ({ ...e, principales: pacienteDeRuta }));
+      setFichaAbierta(true);
     }
   }, [pacienteDeRuta]);
 
@@ -135,6 +143,8 @@ export default function PacientesTerapeuta() {
   const archivadosVisibles = useMemo(() => filtrarPacientes(archivados, busqueda), [archivados, busqueda]);
   const enArchivados = pestana === 'archivados';
   const archivadoElegido = enArchivados ? archivados.find((a) => a.id === seleccionado) ?? null : null;
+  const verFicha = !esMovil || (fichaAbierta && !!seleccionado);
+  const verListado = !esMovil || !verFicha;
 
   const cambiarModulo = async (moduloId: string, asignar: boolean) => {
     if (!seleccionado) return;
@@ -181,14 +191,28 @@ export default function PacientesTerapeuta() {
 
   return (
     <PantallaTerapeuta pestana="pacientes">
+      {/* Móvil con la ficha abierta: botón para volver al listado */}
+      {esMovil && verFicha ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver al listado de pacientes"
+          testID="volver-a-pacientes"
+          style={estilos.volver}
+          onPress={() => setFichaAbierta(false)}
+        >
+          <Text style={textos.cuerpoSemibold}>← Pacientes</Text>
+        </Pressable>
+      ) : null}
+
       {/* Introducción y filtros */}
-      <View style={estilos.cabecera}>
-        <View style={estilos.introduccion}>
-          <Text style={textos.titulo}>Pacientes</Text>
+      {verListado ? (
+      <View style={[estilos.cabecera, esMovil && estilos.cabeceraMovil]}>
+        <View style={[estilos.introduccion, esMovil && estilos.introduccionMovil]}>
+          <Text style={esMovil ? textos.tituloMovil : textos.titulo}>Pacientes</Text>
           <Text style={[textos.cuerpo, estilos.subtitulo]}>Consulta el progreso y prepara el siguiente paso de cada niño.</Text>
         </View>
         <View style={estilos.filtros}>
-          <View style={[estilos.filtro, estilos.buscador]}>
+          <View style={[estilos.filtro, estilos.buscador, esMovil && estilos.buscadorMovil]}>
             <Image source={require('../../../assets/kairos/almohadilla.svg')} style={estilos.icono20} contentFit="contain" />
             <TextInput
               style={[textos.cuerpo, estilos.flex, estilos.campoBusqueda]}
@@ -200,18 +224,24 @@ export default function PacientesTerapeuta() {
               autoCapitalize="none"
             />
           </View>
-          {/* De momento solo de adorno */}
-          <FiltroAdorno icono={require('../../../assets/kairos/luna.svg')} texto="Activos  ▾" />
-          <FiltroAdorno icono={require('../../../assets/kairos/filtro.svg')} texto="Todos  ▾" />
+          {/* De momento solo de adorno (en móvil no se dibujan: no hacen nada y ocupan el ancho del buscador) */}
+          {esMovil ? null : (
+            <>
+              <FiltroAdorno icono={require('../../../assets/kairos/luna.svg')} texto="Activos  ▾" />
+              <FiltroAdorno icono={require('../../../assets/kairos/filtro.svg')} texto="Todos  ▾" />
+            </>
+          )}
         </View>
       </View>
+      ) : null}
 
       {!terapeutaActual ? (
         <Text style={textos.cuerpo}>Elige quién eres en «Inicio».</Text>
       ) : (
-        <View style={estilos.columnas}>
+        <View style={[estilos.columnas, esMovil && estilos.columnasMovil]}>
           {/* Listado */}
-          <View style={estilos.listado}>
+          {verListado ? (
+          <View style={[estilos.listado, esMovil && estilos.listadoMovil]}>
             <PestanasPacientes
               activa={pestana}
               onCambiar={(p) => {
@@ -236,7 +266,7 @@ export default function PacientesTerapeuta() {
                       <TarjetaPacienteListado
                         key={a.id}
                         paciente={a}
-                        seleccionado={a.id === seleccionado}
+                        seleccionado={!esMovil && a.id === seleccionado}
                         onPress={() => seleccionar(a.id)}
                         detalle={textoTraspaso(a)}
                         progreso={null}
@@ -268,7 +298,7 @@ export default function PacientesTerapeuta() {
                       <TarjetaPacienteListado
                         key={p.id}
                         paciente={p}
-                        seleccionado={p.id === seleccionado}
+                        seleccionado={!esMovil && p.id === seleccionado}
                         onPress={() => seleccionar(p.id)}
                         detalle={textoUltimaActividad(p.ultimaActividad)}
                         progreso={p.progresoSemanal}
@@ -280,8 +310,10 @@ export default function PacientesTerapeuta() {
               </View>
             )}
           </View>
+          ) : null}
 
           {/* Ficha */}
+          {verFicha ? (
           <View style={estilos.flex}>
             {cargandoFicha && !ficha ? (
               <View style={estilos.fichaVacia}>
@@ -313,6 +345,7 @@ export default function PacientesTerapeuta() {
               </View>
             ) : null}
           </View>
+          ) : null}
         </View>
       )}
 
@@ -391,6 +424,13 @@ const estilos = StyleSheet.create({
   icono24: { width: 24, height: 24 },
   columnas: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
   listado: { width: 437, gap: 24 },
+  // Móvil: una sola columna a todo el ancho
+  cabeceraMovil: { gap: 16, marginBottom: 24 },
+  introduccionMovil: { gap: 8 },
+  buscadorMovil: { width: '100%', maxWidth: '100%' },
+  columnasMovil: { flexDirection: 'column', alignItems: 'stretch' },
+  listadoMovil: { width: '100%' },
+  volver: { alignSelf: 'flex-start', minHeight: ZONA_TACTIL_MINIMA, justifyContent: 'center', marginBottom: 8, paddingRight: 16 },
   bloqueListado: { gap: 24 },
   tarjetas: { gap: 16 },
   avisoTraspaso: { padding: 16, borderRadius: 12, backgroundColor: colores.amarilloSuave },

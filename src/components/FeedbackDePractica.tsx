@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Button, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { BotonTactil } from './BotonTactil';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { supabase } from '../utils/supabase';
 
@@ -27,7 +28,7 @@ const ReproductorAudio = ({ uri }: { uri: string }) => {
 
   return (
     <View style={styles.escuchar}>
-      <Button 
+      <BotonTactil 
         title={estado.playing ? 'Pausar' : 'Escuchar evaluación del terapeuta'} 
         onPress={alPulsar} 
       />

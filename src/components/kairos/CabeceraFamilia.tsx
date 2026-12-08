@@ -3,10 +3,12 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { colores, textos } from '../../tema/kairos';
+import { ZONA_TACTIL_MINIMA } from '../../hooks/useEsMovil';
+import { CampanaNotificaciones } from './CampanaNotificaciones';
 
 // Cabecera de la nueva interfaz de familia (Figma: «INICIO - FAMILIA»):
 // logo Kairós (lleva al principio de la app), «Espacio Familia», nombre del niño y campana de avisos.
-export const CabeceraFamilia = ({ nombre }: { nombre: string | null }) => {
+export const CabeceraFamilia = ({ nombre, pacienteId }: { nombre: string | null; pacienteId?: string | null }) => {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const compacto = width < 640;
@@ -36,19 +38,16 @@ export const CabeceraFamilia = ({ nombre }: { nombre: string | null }) => {
           accessibilityLabel="KAIRÓS"
         />
       </Pressable>
-      <Text style={[textos.cuerpo, styles.espacio]}>Espacio Familia</Text>
+      <Text style={[textos.cuerpo, styles.espacio]} numberOfLines={1}>
+        Espacio Familia
+      </Text>
       {nombre ? (
         <Text style={textos.cuerpo} numberOfLines={1}>
           {nombre}
         </Text>
       ) : null}
-      <View style={styles.campana}>
-        <Image
-          source={require('../../../assets/kairos/campana.svg')}
-          style={styles.iconoCampana}
-          contentFit="contain"
-        />
-      </View>
+      {/* Campana de notificaciones (UT 1139): mensajes de la terapeuta, tareas y feedbacks nuevos */}
+      <CampanaNotificaciones rol="familia" id={pacienteId} />
     </View>
   );
 };
@@ -70,12 +69,14 @@ const styles = StyleSheet.create({
     paddingRight: 16,
     gap: 12,
   },
+  // Zona táctil de 44 px alrededor del logo
   botonLogo: {
-    padding: 2,
+    minWidth: ZONA_TACTIL_MINIMA,
+    minHeight: ZONA_TACTIL_MINIMA,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: 6,
   },
   logo: { width: 34, height: 31 },
   espacio: { flex: 1, color: colores.textoSecundario },
-  campana: { padding: 8, borderRadius: 999, backgroundColor: colores.blanco },
-  iconoCampana: { width: 18.6, height: 20 },
 });

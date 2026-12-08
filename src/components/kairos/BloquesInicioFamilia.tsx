@@ -15,6 +15,7 @@ import {
 import { Image, ImageSource } from 'expo-image';
 import { colores, fuentes, textos } from '../../tema/kairos';
 import { INICIALES_DIAS, NOMBRES_MESES, aTextoISO, inicioDelDia } from '../../services/calendarioService';
+import { ZONA_TACTIL_MINIMA, useEsMovil } from '../../hooks/useEsMovil';
 import { PatronModulo, patronDeModulo } from '../../services/inicioTerapeutaService';
 import { subtituloDeModulo } from '../../services/pacientesTerapeutaService';
 import { ModuloPractica, PracticaFamilia } from '../../services/panelFamiliaService';
@@ -225,13 +226,19 @@ export const ListaMisTareas = ({
   onVerTodas: () => void;
   onVerTarea: (tareaId: string) => void;
 }) => {
+  const esMovil = useEsMovil();
   const visibles = tareas.slice(0, MAX_TAREAS_INICIO);
 
   return (
     <View style={estilos.tarjetaMisTareas} testID="bloque-mis-tareas">
       <View style={estilos.cabeceraMisTareas}>
         <Text style={[textos.tituloSeccion, estilos.flex]}>Mis tareas</Text>
-        <Pressable accessibilityRole="link" onPress={onVerTodas} testID="enlace-ver-todas-tareas">
+        <Pressable
+          accessibilityRole="link"
+          onPress={onVerTodas}
+          testID="enlace-ver-todas-tareas"
+          style={esMovil && estilos.enlaceMovil}
+        >
           <Text style={textos.cuerpo}>Ver todas →</Text>
         </Pressable>
       </View>
@@ -276,6 +283,7 @@ export const ListaMisTareas = ({
                     accessibilityRole="link"
                     accessibilityLabel={`Ver tarea ${tituloModulo}`}
                     onPress={() => onVerTarea(t.id)}
+                    style={esMovil && estilos.enlaceMovil}
                   >
                     <Text style={estilos.enlaceVerTarea}>Ver tarea →</Text>
                   </Pressable>
@@ -327,6 +335,7 @@ export const AgendaFamilia = ({
     (_, i) => new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i),
   );
 
+  const esMovil = useEsMovil();
   const irAMes = (cambio: number) =>
     setVista((v) => {
       const f = new Date(v.anio, v.mes + cambio, 1);
@@ -347,7 +356,7 @@ export const AgendaFamilia = ({
   return (
     <View style={estilos.agendaContenedor} testID="agenda-familia">
       {/* Calendario superior blanco */}
-      <View style={estilos.calendarioBlanco} testID="calendario-familia">
+      <View style={[estilos.calendarioBlanco, esMovil && estilos.calendarioMovil]} testID="calendario-familia">
         <View style={estilos.cabeceraMes}>
           <Text style={[estilos.tituloMes, estilos.flex]}>
             {`${nombreMes.charAt(0).toUpperCase()}${nombreMes.slice(1)} ${vista.anio}`}
@@ -355,7 +364,7 @@ export const AgendaFamilia = ({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Mes anterior"
-            style={estilos.botonMes}
+            style={[estilos.botonMes, esMovil && estilos.botonMovil]}
             onPress={() => irAMes(-1)}
           >
             <Text style={estilos.flechaMes}>‹</Text>
@@ -363,14 +372,14 @@ export const AgendaFamilia = ({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Mes siguiente"
-            style={estilos.botonMes}
+            style={[estilos.botonMes, esMovil && estilos.botonMovil]}
             onPress={() => irAMes(1)}
           >
             <Text style={estilos.flechaMes}>›</Text>
           </Pressable>
         </View>
 
-        <View style={estilos.semana}>
+        <View style={[estilos.semana, esMovil && estilos.semanaMovil]}>
           {INICIALES_DIAS.map((d) => (
             <Text key={d} style={estilos.inicialDia}>
               {d}
@@ -379,7 +388,7 @@ export const AgendaFamilia = ({
         </View>
 
         {Array.from({ length: semanas }, (_, s) => (
-          <View key={s} style={estilos.semana}>
+          <View key={s} style={[estilos.semana, esMovil && estilos.semanaMovil]}>
             {dias.slice(s * 7, s * 7 + 7).map((d) => {
               const fueraDeMes = d.getMonth() !== vista.mes;
               const esElegido = d.getTime() === elegido;
@@ -390,7 +399,7 @@ export const AgendaFamilia = ({
                   key={d.getTime()}
                   accessibilityRole="button"
                   accessibilityState={{ selected: esElegido }}
-                  style={[estilos.dia, esElegido && estilos.diaElegido]}
+                  style={[estilos.dia, esMovil && estilos.diaMovil, esElegido && estilos.diaElegido]}
                   onPress={() => setDiaElegido(inicioDelDia(d))}
                 >
                   <Text style={[estilos.textoDia, fueraDeMes && estilos.textoFueraDeMes]}>
@@ -409,7 +418,7 @@ export const AgendaFamilia = ({
           </View>
         ))}
 
-        <Pressable accessibilityRole="link" onPress={onAbrirCalendario} style={estilos.pieCalendario}>
+        <Pressable accessibilityRole="link" onPress={onAbrirCalendario} style={[estilos.pieCalendario, esMovil && estilos.enlaceMovil]}>
           <Text style={estilos.textoPieCalendario}>{textoPieCalendario}</Text>
         </Pressable>
       </View>
@@ -429,7 +438,7 @@ export const AgendaFamilia = ({
                   key={tarea.id}
                   testID="item-tu-semana"
                   accessibilityRole="button"
-                  style={estilos.filaTuSemana}
+                  style={[estilos.filaTuSemana, esMovil && estilos.enlaceMovil]}
                   onPress={() => onAbrirTarea(tarea.id)}
                 >
                   <Text style={estilos.fechaTuSemana}>
@@ -857,6 +866,12 @@ const estilos = StyleSheet.create({
     fontSize: 17,
     lineHeight: 24,
   },
+  // Móvil (UT 1797): zonas táctiles de 44 px
+  enlaceMovil: { minHeight: ZONA_TACTIL_MINIMA, justifyContent: 'center' },
+  botonMovil: { width: ZONA_TACTIL_MINIMA, height: ZONA_TACTIL_MINIMA },
+  diaMovil: { height: ZONA_TACTIL_MINIMA },
+  semanaMovil: { gap: 0 },
+  calendarioMovil: { paddingHorizontal: 8 },
   botonMes: {
     width: 28,
     height: 28,

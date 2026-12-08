@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { BotonTactil } from './BotonTactil';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import {
   FeedbackResumen,
@@ -38,7 +39,7 @@ const Reproductor = ({ url }: { url: string }) => {
 
   return (
     <View>
-      <Button title={estado.playing ? '⏸ Pausar' : '▶ Escuchar nota de voz'} onPress={alPulsar} />
+      <BotonTactil title={estado.playing ? '⏸ Pausar' : '▶ Escuchar nota de voz'} onPress={alPulsar} />
       <View style={styles.barra}>
         <View style={[styles.barraProgreso, { width: `${progreso * 100}%` }]} />
       </View>
@@ -107,7 +108,7 @@ export const ComentarioEscrito = ({ feedback }: { feedback: FeedbackResumen | nu
           <Text style={styles.avisoTranscripcion}>
             Aún no hay transcripción disponible para esta nota de voz.
           </Text>
-          <Button 
+          <BotonTactil 
             title={solicitandoTranscripcion ? "Transcribiendo..." : "Transcribir Audio con IA"} 
             onPress={solicitarTranscripcion} 
             disabled={solicitandoTranscripcion}
@@ -123,7 +124,7 @@ export const ComentarioEscrito = ({ feedback }: { feedback: FeedbackResumen | nu
         <View style={{ marginBottom: 10 }}>
           {secciones.length > 0 && (
             <View style={{ marginBottom: 10 }}>
-              <Button
+              <BotonTactil
                 title={verTranscripcion ? 'Ocultar transcripción' : 'Ver transcripción'}
                 onPress={() => setVerTranscripcion((visible) => !visible)}
               />

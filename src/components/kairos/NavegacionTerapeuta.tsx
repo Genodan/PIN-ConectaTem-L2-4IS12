@@ -5,6 +5,7 @@ import { Href, useRouter } from 'expo-router';
 import { useMensajesNoLeidos } from '../../hooks/useMensajesNoLeidos';
 import { useNovedadesDePracticas } from '../../hooks/useNovedadesDePracticas';
 import { colores, fuentes } from '../../tema/kairos';
+import { useEsMovil } from '../../hooks/useEsMovil';
 
 export type PestanaTerapeuta = 'inicio' | 'pacientes' | 'practicas' | 'evidencias';
 
@@ -24,6 +25,8 @@ let ultimoIndiceActivo = 0;
 // Barra de navegación flotante con animación deslizante (Figma: «Navegación flotante · Desktop · Terapeuta»)
 export const NavegacionTerapeuta = ({ activa, terapeutaId }: { activa: PestanaTerapeuta; terapeutaId?: string | null }) => {
   const router = useRouter();
+  // Móvil: barra de ancho completo con el icono encima de su texto, para que quepan todas las pestañas
+  const esMovil = useEsMovil();
   // UT 1139: punto en «Pacientes» (donde está la ficha con los mensajes) mientras haya mensajes de familias sin leer
   const { total: mensajesSinLeer } = useMensajesNoLeidos('terapeuta', terapeutaId);
   // UT 1139: punto en «Evidencias» mientras haya prácticas enviadas por las familias sin abrir
@@ -72,9 +75,9 @@ export const NavegacionTerapeuta = ({ activa, terapeutaId }: { activa: PestanaTe
   };
 
   return (
-    <View style={styles.contenedor} pointerEvents="box-none">
+    <View style={[styles.contenedor, esMovil && styles.contenedorMovil]} pointerEvents="box-none">
       <View
-        style={styles.barra}
+        style={[styles.barra, esMovil && styles.barraMovil]}
         accessibilityRole="tablist"
         onLayout={(e) => setAnchoBarra(e.nativeEvent.layout.width)}
       >
@@ -84,6 +87,7 @@ export const NavegacionTerapeuta = ({ activa, terapeutaId }: { activa: PestanaTe
           testID="indicador-navegacion-terapeuta"
           style={[
             styles.indicadorActivo,
+            esMovil && styles.indicadorActivoMovil,
             {
               width: anchoPestana,
               transform: [{ translateX }],
@@ -106,7 +110,7 @@ export const NavegacionTerapeuta = ({ activa, terapeutaId }: { activa: PestanaTe
                     ? `${texto}, entregas nuevas`
                     : undefined
               }
-              style={styles.pestana}
+              style={[styles.pestana, esMovil && styles.pestanaMovil]}
               onPress={() => navegarA(clave, ruta, idx)}
             >
               <View style={styles.envolturaIcono}>
@@ -118,7 +122,9 @@ export const NavegacionTerapeuta = ({ activa, terapeutaId }: { activa: PestanaTe
                   <View testID="indicador-entregas-nuevas" style={styles.puntoNuevo} />
                 ) : null}
               </View>
-              <Text style={[styles.texto, esActiva && styles.textoActivo]}>{texto}</Text>
+              <Text style={[styles.texto, esMovil && styles.textoMovil, esActiva && styles.textoActivo]} numberOfLines={1}>
+                {texto}
+              </Text>
             </Pressable>
           );
         })}
@@ -129,6 +135,11 @@ export const NavegacionTerapeuta = ({ activa, terapeutaId }: { activa: PestanaTe
 
 const styles = StyleSheet.create({
   contenedor: { position: 'absolute', left: 0, right: 0, bottom: 20, alignItems: 'center' },
+  contenedorMovil: { bottom: 12, paddingHorizontal: 16 },
+  barraMovil: { width: '100%', maxWidth: '100%', height: 64 },
+  indicadorActivoMovil: { height: 52 },
+  pestanaMovil: { height: 52, flexDirection: 'column', gap: 2, paddingHorizontal: 2 },
+  textoMovil: { fontSize: 11, lineHeight: 14 },
   barra: {
     width: 640,
     maxWidth: '95%',

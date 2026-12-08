@@ -1,17 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ReproductorVideoGuia } from '../../components/ReproductorVideoGuia';
 import * as ExpoRouter from 'expo-router';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  TouchableOpacity,
-  Button,
-  Alert,
-  Platform,
-  Modal,
-} from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Platform, Modal, useWindowDimensions } from 'react-native';
+import { BotonTactil } from '../../components/BotonTactil';
 import { Picker } from '@react-native-picker/picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -38,6 +29,7 @@ import { DetallePractica, TonoEstado } from '../../components/kairos/DetallePrac
 import { BotonPrincipal, BotonSecundario } from '../../components/kairos/Comunes';
 import { colores, textos } from '../../tema/kairos';
 import { useSesionFamiliaOpcional } from '../../sesion/SesionFamilia';
+import { useEsMovil } from '../../hooks/useEsMovil';
 
 // Helper compatible con Web y Móvil para mostrar alertas y notificaciones
 const mostrarAlerta = (titulo: string, mensaje?: string) => {
@@ -62,6 +54,10 @@ export default function MisTareasFamilia() {
       ? ExpoRouter.useLocalSearchParams<{ tareaId?: string; moduloId?: string }>()
       : {};
   const sesion = useSesionFamiliaOpcional();
+  // Vista previa de la cámara al grabar: en el móvil ocupa más alto (hasta la mitad y algo de la pantalla) para verse bien
+  const esMovil = useEsMovil();
+  const { height: alturaVentana } = useWindowDimensions();
+  const alturaVistaPreviaCamara = esMovil ? Math.round(Math.min(Math.max(alturaVentana * 0.55, 320), 520)) : 280;
 
   const [pacientesLocal, setPacientesLocal] = useState<any[]>([]);
   const [pacienteLocal, setPacienteLocal] = useState<string | null>(null);
@@ -662,7 +658,7 @@ export default function MisTareasFamilia() {
                 <View style={styles.puntoRojo} />
                 <Text style={styles.textoGrabando}>Grabando: {formatearSegundos(tiempoGrabacion)}</Text>
               </View>
-              <TouchableOpacity onPress={() => detenerGrabacionWeb(false)}>
+              <TouchableOpacity style={styles.botonCerrarCamara} onPress={() => detenerGrabacionWeb(false)}>
                 <Text style={styles.textoCerrarCamara}>✕ Cancelar</Text>
               </TouchableOpacity>
             </View>
@@ -676,10 +672,11 @@ export default function MisTareasFamilia() {
                   muted: true,
                   style: {
                     width: '100%',
-                    height: 280,
+                    height: alturaVistaPreviaCamara,
                     backgroundColor: '#000',
                     borderRadius: 8,
-                    objectFit: 'cover',
+                    // En el móvil se ve la imagen entera (sale en vertical); en escritorio se rellena el recuadro
+                    objectFit: esMovil ? 'contain' : 'cover',
                   },
                 })}
             </View>
@@ -725,7 +722,7 @@ export default function MisTareasFamilia() {
         <View style={styles.loginContainer}>
           <Text style={styles.tituloSecundario}>¿Qué familia eres? (Simulación Login)</Text>
           <View style={styles.pickerContainer}>
-            <Picker
+            <Picker style={{ height: 44 }}
               selectedValue={pacienteActual}
               onValueChange={(itemValue) => itemValue && setPacienteActual(itemValue)}
             >
@@ -752,7 +749,7 @@ export default function MisTareasFamilia() {
         <Text style={styles.titulo}>{nombreNino ? `Prácticas de ${nombreNino}` : 'Prácticas'}</Text>
         <View style={styles.filaBotonesAcciones}>
           <View style={styles.botonHistorial}>
-            <Button title={verHistorial ? 'Ver por módulos' : 'Historial'} onPress={() => setVerHistorial((v) => !v)} />
+            <BotonTactil title={verHistorial ? 'Ver por módulos' : 'Historial'} onPress={() => setVerHistorial((v) => !v)} />
           </View>
           <TouchableOpacity
             testID="boton-buscar-feedbacks"
@@ -865,6 +862,7 @@ const styles = StyleSheet.create({
   botonHistorial: { marginBottom: 0 },
   botonBuscarFeedbacks: {
     backgroundColor: '#1F5C8C',
+    minHeight: 44,
     paddingVertical: 9,
     paddingHorizontal: 14,
     borderRadius: 5,
@@ -884,8 +882,9 @@ const styles = StyleSheet.create({
     padding: 15,
     elevation: 2,
   },
-  cabeceraTarea: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  tituloModulo: { fontSize: 16, fontWeight: 'bold', color: '#333' },
+  // Si el título y las etiquetas no caben en una línea, las etiquetas pasan debajo y siguen dentro de la tarjeta
+  cabeceraTarea: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 44 },
+  tituloModulo: { fontSize: 16, fontWeight: 'bold', color: '#333', flexShrink: 1 },
   tituloSeccion: { fontSize: 16, fontWeight: 'bold', color: '#135200' },
   tarjetaUltimoFeedback: {
     marginTop: 20,
@@ -911,7 +910,7 @@ const styles = StyleSheet.create({
   },
   tarjetaConNovedad: { borderColor: colores.naranja, borderWidth: 2 },
   badgeTareaNueva: { backgroundColor: colores.naranja },
-  badges: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   badgeNuevo: {
     color: '#fff',
     fontWeight: 'bold',
@@ -1067,6 +1066,7 @@ const styles = StyleSheet.create({
     color: '#c62828',
     fontSize: 14,
   },
+  botonCerrarCamara: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   textoCerrarCamara: {
     color: '#666',
     fontWeight: 'bold',
@@ -1083,6 +1083,8 @@ const styles = StyleSheet.create({
   },
   botonDetenerGrabacion: {
     backgroundColor: '#d32f2f',
+    minHeight: 52,
+    justifyContent: 'center',
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 8,

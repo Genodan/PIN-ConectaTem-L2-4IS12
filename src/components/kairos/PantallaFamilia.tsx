@@ -36,7 +36,7 @@ export const PantallaFamilia = ({
 
   return (
     <View style={styles.pantalla}>
-      <CabeceraFamilia nombre={nombreMostrar} />
+      <CabeceraFamilia nombre={nombreMostrar} pacienteId={idActual} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[

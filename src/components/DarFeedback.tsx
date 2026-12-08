@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Button, StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, TextInput, View, ActivityIndicator } from 'react-native';
+import { BotonTactil } from './BotonTactil';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -60,7 +61,7 @@ const EscucharGrabacion = ({ uri }: { uri: string }) => {
 
   return (
     <View style={styles.escuchar}>
-      <Button title={estado.playing ? 'Pausar' : 'Escuchar grabación'} onPress={alPulsar} />
+      <BotonTactil title={estado.playing ? 'Pausar' : 'Escuchar grabación'} onPress={alPulsar} />
       <Text style={styles.tiempo}>
         {formatearDuracion(estado.currentTime * 1000)} / {formatearDuracion(estado.duration * 1000)}
       </Text>
@@ -198,17 +199,17 @@ export const DarFeedback = ({ practicaId, onEnviado }: { practicaId: string; onE
           {estadoGrabadora.isRecording ? (
             <View>
               <Text style={styles.grabando}>● Grabando {formatearDuracion(estadoGrabadora.durationMillis)}</Text>
-              <Button title="Detener" onPress={detener} />
+              <BotonTactil title="Detener" onPress={detener} />
             </View>
           ) : uriAudio ? (
             <View>
               <EscucharGrabacion uri={uriAudio} />
-              <Button title="Transcribir y Analizar con IA" onPress={solicitarProcesamientoIA} disabled={procesando} />
+              <BotonTactil title="Transcribir y Analizar con IA" onPress={solicitarProcesamientoIA} disabled={procesando} />
               <View style={styles.separador} />
-              <Button title="Volver a grabar" onPress={grabar} disabled={procesando} color="#888" />
+              <BotonTactil title="Volver a grabar" onPress={grabar} disabled={procesando} color="#888" />
             </View>
           ) : (
-            <Button title="Grabar nota de voz" onPress={grabar} />
+            <BotonTactil title="Grabar nota de voz" onPress={grabar} />
           )}
         </View>
       )}
@@ -227,7 +228,7 @@ export const DarFeedback = ({ practicaId, onEnviado }: { practicaId: string; onE
           )}
 
           {/* ¿Ha salido mal la grabación? Se descarta todo y se graba otra vez */}
-          <Button title="Descartar y volver a grabar" color="#888" onPress={volverAGrabar} disabled={procesando} />
+          <BotonTactil title="Descartar y volver a grabar" color="#888" onPress={volverAGrabar} disabled={procesando} />
           <Text style={styles.ayuda}>Se pierden las correcciones que hayas hecho en la transcripción y el resumen.</Text>
 
           {/* Transcripción de la IA, editable: la familia la verá junto al resumen cuando se apruebe */}
@@ -260,7 +261,7 @@ export const DarFeedback = ({ practicaId, onEnviado }: { practicaId: string; onE
                   />
                 </View>
               ))}
-              <Button title="Aprobar y enviar resumen" color="#28a745" onPress={() => enviarDefinitivo(true)} />
+              <BotonTactil title="Aprobar y enviar resumen" color="#28a745" onPress={() => enviarDefinitivo(true)} />
             </View>
           ) : (
             <Text style={styles.ayuda}>No se generó resumen automático.</Text>
@@ -279,7 +280,7 @@ export const DarFeedback = ({ practicaId, onEnviado }: { practicaId: string; onE
             multiline
           />
           <View style={styles.botonesFila}>
-            <Button
+            <BotonTactil
               title="Enviar con mi resumen escrito"
               color="#666"
               onPress={() => enviarDefinitivo(false)}

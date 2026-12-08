@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { colores, fuentes, textos } from '../../tema/kairos';
+import { ZONA_TACTIL_MINIMA, useEsMovil } from '../../hooks/useEsMovil';
 
 // Piezas comunes de la nueva interfaz (KAIRÓS)
 
@@ -55,11 +56,19 @@ export const BotonCuadrado = ({
   texto: string;
   onPress: () => void;
   textoGrande?: boolean;
-}) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} style={estilos.botonCuadrado} onPress={onPress}>
-    <Text style={textoGrande ? estilos.textoBotonGrande : estilos.textoBotonCuadrado}>{texto}</Text>
-  </Pressable>
-);
+}) => {
+  const esMovil = useEsMovil();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={etiqueta}
+      style={[estilos.botonCuadrado, esMovil && estilos.botonCuadradoMovil]}
+      onPress={onPress}
+    >
+      <Text style={textoGrande ? estilos.textoBotonGrande : estilos.textoBotonCuadrado}>{texto}</Text>
+    </Pressable>
+  );
+};
 
 // ---- Campo de texto con etiqueta (estilo «Entrada» de Figma) ----
 export const CampoTexto = ({ etiqueta, style, ...props }: TextInputProps & { etiqueta: string }) => (
@@ -169,6 +178,8 @@ const estilos = StyleSheet.create({
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingBottom: 16 },
   contenido: { gap: 16, paddingHorizontal: 24, paddingTop: 8 },
   botonCuadrado: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.fondo },
+  // Móvil: zona táctil de 44 px (UT 1797)
+  botonCuadradoMovil: { width: ZONA_TACTIL_MINIMA, height: ZONA_TACTIL_MINIMA },
   textoBotonCuadrado: { ...textos.tituloSeccion, lineHeight: 32 },
   textoBotonGrande: { ...textos.tituloSeccion, fontSize: 26, lineHeight: 32 },
   campo: { gap: 8 },

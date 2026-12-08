@@ -132,6 +132,6 @@ const styles = StyleSheet.create({
   estadoBadge: { color: '#004085', fontWeight: 'bold', fontSize: 12, backgroundColor: '#cce5ff', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
   modulo: { color: '#555', marginBottom: 4 },
   fecha: { color: '#888', fontSize: 12, marginBottom: 12 },
-  botonVideo: { backgroundColor: '#e6f7ff', padding: 10, borderRadius: 5, alignItems: 'center', borderWidth: 1, borderColor: '#91d5ff' },
+  botonVideo: { backgroundColor: '#e6f7ff', minHeight: 44, justifyContent: 'center', padding: 10, borderRadius: 5, alignItems: 'center', borderWidth: 1, borderColor: '#91d5ff' },
   textoBotonVideo: { color: '#0050b3', fontWeight: 'bold' }
 });

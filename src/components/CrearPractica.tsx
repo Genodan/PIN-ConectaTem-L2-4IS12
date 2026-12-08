@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Button, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BotonTactil } from './BotonTactil';
 import { Picker } from '@react-native-picker/picker';
 import {
   ModuloResumen,
@@ -195,7 +196,7 @@ export const CrearPractica = ({
             editable={!guardando}
           />
 
-          <Button
+          <BotonTactil
             title={guardando ? 'Guardando...' : 'Guardar práctica'}
             onPress={guardar}
             disabled={guardando || !pacienteId || !moduloId}
@@ -208,7 +209,7 @@ export const CrearPractica = ({
       )}
 
       <View style={styles.botonActualizar}>
-        <Button title="Actualizar lista de pacientes" onPress={cargarDatos} />
+        <BotonTactil title="Actualizar lista de pacientes" onPress={cargarDatos} />
       </View>
     </View>
   );
