@@ -49,16 +49,23 @@ const aLas = (h: number, m = 0) => {
 };
 const mismoDia = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 let mockSesiones: (dia: Date) => Promise<unknown>;
+// Sesiones que pinta el calendario (un punto por sesión): hoy, una con nota y otra sin ella
+let mockRango: () => Promise<unknown[]>;
 const mockGuardarNota = jest.fn();
 jest.mock('../src/services/notasSesionService', () => ({
   ...jest.requireActual('../src/services/notasSesionService'),
   obtenerSesionesDelDia: jest.fn((_terapeuta: string, dia: Date) => mockSesiones(dia)),
+  obtenerSesionesDelRango: jest.fn(() => mockRango()),
   guardarNotaDeSesion: (...args: unknown[]) => mockGuardarNota(...args),
 }));
-import { obtenerSesionesDelDia } from '../src/services/notasSesionService';
+import { horaDeSesion, obtenerSesionesDelDia, obtenerSesionesDelRango } from '../src/services/notasSesionService';
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRango = async () => [
+    { empiezaEn: aLas(10), conNota: true },
+    { empiezaEn: aLas(12, 30), conNota: false },
+  ];
   mockSesiones = async (dia) =>
     mismoDia(dia, new Date())
       ? [
@@ -295,5 +302,70 @@ describe('Nueva interfaz · Ventana «Notas del día»', () => {
     expect(obtenerSesionesDelDia).toHaveBeenLastCalledWith('terapeuta-1', expect.any(Date));
     expect((obtenerSesionesDelDia as jest.Mock).mock.calls.at(-1)[1].toDateString()).toBe(manana.toDateString());
     expect(within(screen.getByTestId('notas-del-dia')).getByText('No hay sesiones este día.')).toBeOnTheScreen();
+  });
+});
+
+describe('Nueva interfaz · Calendario del inicio · puntos de sesiones y notas', () => {
+  it('bajo cada día con sesiones hay un punto por sesión: verde con nota, amarillo sin ella', async () => {
+    await abrir();
+
+    expect(await screen.findAllByTestId('punto-con-nota')).toHaveLength(1);
+    expect(screen.getAllByTestId('punto-sin-nota')).toHaveLength(1);
+    expect(screen.getByLabelText(new RegExp(`^${new Date().getDate()} de .*, 2 sesiones, 1 con nota$`))).toBeOnTheScreen();
+  });
+
+  it('el día elegido muestra el resumen con sus sesiones y sus horas', async () => {
+    await abrir();
+
+    const resumen = await screen.findByTestId('resumen-dia-elegido');
+    expect(resumen).toHaveTextContent(
+      new RegExp(`^${new Date().getDate()} [a-z]{3} · 2 sesiones · ${horaDeSesion(aLas(10))} y ${horaDeSesion(aLas(12, 30))}$`),
+    );
+  });
+
+  it('sin sesiones en el mes no hay puntos ni resumen', async () => {
+    mockRango = async () => [];
+    await abrir();
+    await screen.findByText('Hagamos memoria');
+
+    expect(screen.queryByTestId('punto-con-nota')).toBeNull();
+    expect(screen.queryByTestId('punto-sin-nota')).toBeNull();
+    expect(screen.queryByTestId('resumen-dia-elegido')).toBeNull();
+  });
+
+  it('al cambiar de mes se piden las sesiones de las nuevas fechas', async () => {
+    await abrir();
+    await screen.findAllByTestId('punto-con-nota');
+    const llamadasAntes = (obtenerSesionesDelRango as jest.Mock).mock.calls.length;
+
+    await fireEvent.press(screen.getByLabelText('Mes siguiente'));
+
+    const llamadas = (obtenerSesionesDelRango as jest.Mock).mock.calls;
+    expect(llamadas.length).toBeGreaterThan(llamadasAntes);
+    const [terapeuta, desde, hasta] = llamadas.at(-1);
+    expect(terapeuta).toBe('terapeuta-1');
+    expect(hasta.getTime()).toBeGreaterThan(desde.getTime());
+  });
+
+  it('al guardar una nota, el punto de esa sesión pasa de amarillo a verde sin recargar', async () => {
+    mockGuardarNota.mockResolvedValue({ id: 'n2', texto: 'Preparar pictogramas.', actualizadaEn: aLas(12) });
+    await abrir();
+    await screen.findAllByTestId('nota-rapida');
+    expect(await screen.findAllByTestId('punto-sin-nota')).toHaveLength(1);
+    // Tras guardar, el servidor ya devuelve las dos sesiones con nota
+    mockRango = async () => [
+      { empiezaEn: aLas(10), conNota: true },
+      { empiezaEn: aLas(12, 30), conNota: true },
+    ];
+
+    await fireEvent.press(screen.getByLabelText('Abrir las notas del día'));
+    const ventana = await screen.findByTestId('notas-del-dia');
+    const segunda = within(ventana).getAllByTestId('sesion-del-dia')[1];
+    await fireEvent.changeText(within(segunda).getByTestId('campo-nota'), 'Preparar pictogramas.');
+    await fireEvent.press(within(segunda).getByTestId('boton-guardar-nota'));
+    await within(segunda).findByText('Nota guardada.');
+
+    expect(await screen.findAllByTestId('punto-con-nota')).toHaveLength(2);
+    expect(screen.queryByTestId('punto-sin-nota')).toBeNull();
   });
 });

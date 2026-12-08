@@ -22,7 +22,14 @@ import {
   obtenerEvidenciasPorRevisar,
   obtenerPacientesConProgreso,
 } from '../../services/inicioTerapeutaService';
-import { NotaDeSesion, SesionDelDia, obtenerSesionesDelDia } from '../../services/notasSesionService';
+import {
+  NotaDeSesion,
+  SesionDelDia,
+  SesionesPorDia,
+  agruparSesionesPorDia,
+  obtenerSesionesDelDia,
+  obtenerSesionesDelRango,
+} from '../../services/notasSesionService';
 import { inicioDelDia } from '../../services/calendarioService';
 import { colores, textos } from '../../tema/kairos';
 
@@ -47,6 +54,11 @@ export default function InicioTerapeuta() {
   const [errorSesiones, setErrorSesiones] = useState<string | null>(null);
   const [cargandoSesiones, setCargandoSesiones] = useState(false);
   const [notasAbiertas, setNotasAbiertas] = useState(false);
+
+  // Puntos del calendario: sesiones (y si tienen nota) de las fechas que se ven en el mes
+  const [rangoCalendario, setRangoCalendario] = useState<{ desde: number; hasta: number } | null>(null);
+  const [sesionesCalendario, setSesionesCalendario] = useState<SesionesPorDia>({});
+  const [versionCalendario, setVersionCalendario] = useState(0);
 
   // «Sesiones de hoy» (bloque y contador): siempre las de hoy, sea cual sea el día elegido
   const [sesionesHoy, setSesionesHoy] = useState<SesionDelDia[]>([]);
@@ -121,9 +133,35 @@ export default function InicioTerapeuta() {
     };
   }, [terapeutaActual, tiempoDia]);
 
+  // Sesiones del calendario: se vuelven a pedir al cambiar de mes y al guardar o borrar una nota
+  useEffect(() => {
+    if (!terapeutaActual || !rangoCalendario) return;
+    let activo = true;
+    obtenerSesionesDelRango(terapeutaActual, new Date(rangoCalendario.desde), new Date(rangoCalendario.hasta))
+      .then((lista) => activo && setSesionesCalendario(agruparSesionesPorDia(lista)))
+      // Sin esos datos el calendario se ve igual, solo que sin puntos
+      .catch((e) => {
+        if (!activo) return;
+        console.warn(textoDeError(e));
+        setSesionesCalendario({});
+      });
+    return () => {
+      activo = false;
+    };
+  }, [terapeutaActual, rangoCalendario, versionCalendario]);
+
+  const cambiarVistaCalendario = (desde: Date, hasta: Date) =>
+    setRangoCalendario((actual) =>
+      actual && actual.desde === desde.getTime() && actual.hasta === hasta.getTime()
+        ? actual
+        : { desde: desde.getTime(), hasta: hasta.getTime() },
+    );
+
   const elegirDia = (dia: Date) => setDiaElegido(inicioDelDia(dia));
-  const alGuardarNota = (sesionId: string, nota: NotaDeSesion | null) =>
+  const alGuardarNota = (sesionId: string, nota: NotaDeSesion | null) => {
     setSesionesDia((lista) => lista.map((s) => (s.id === sesionId ? { ...s, nota } : s)));
+    setVersionCalendario((v) => v + 1);
+  };
 
   const primerNombre = nombreActual?.split(' ')[0];
 
@@ -196,7 +234,12 @@ export default function InicioTerapeuta() {
         );
         const agenda = (
           <View style={styles.agenda}>
-            <CalendarioInicio diaElegido={diaElegido} onElegirDia={elegirDia} />
+            <CalendarioInicio
+              diaElegido={diaElegido}
+              onElegirDia={elegirDia}
+              sesionesPorDia={sesionesCalendario}
+              onCambiarVista={cambiarVistaCalendario}
+            />
             <SesionesDeHoy sesiones={sesionesHoy} error={errorSesionesHoy} />
           </View>
         );
