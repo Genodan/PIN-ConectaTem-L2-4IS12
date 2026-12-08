@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ReproductorVideoGuia } from '../../components/ReproductorVideoGuia';
 import * as ExpoRouter from 'expo-router';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Platform, Modal, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Platform, Modal } from 'react-native';
 import { BotonTactil } from '../../components/BotonTactil';
 import { Picker } from '@react-native-picker/picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -56,8 +56,6 @@ export default function MisTareasFamilia() {
   const sesion = useSesionFamiliaOpcional();
   // Vista previa de la cámara al grabar: en el móvil ocupa más alto (hasta la mitad y algo de la pantalla) para verse bien
   const esMovil = useEsMovil();
-  const { height: alturaVentana } = useWindowDimensions();
-  const alturaVistaPreviaCamara = esMovil ? Math.round(Math.min(Math.max(alturaVentana * 0.55, 320), 520)) : 280;
 
   const [pacientesLocal, setPacientesLocal] = useState<any[]>([]);
   const [pacienteLocal, setPacienteLocal] = useState<string | null>(null);
@@ -647,10 +645,58 @@ export default function MisTareasFamilia() {
       {/* VISTA DE GRABACIÓN EN VIVO (WEB) */}
       <Modal
         visible={grabandoEnWeb}
-        transparent={true}
-        animationType="slide"
+        transparent={!esMovil}
+        animationType={esMovil ? 'fade' : 'slide'}
+        statusBarTranslucent
         onRequestClose={() => detenerGrabacionWeb(false)}
       >
+        {esMovil ? (
+          // Móvil (UT 1797): la cámara ocupa toda la pantalla, como la cámara del teléfono
+          <View style={styles.camaraPantallaCompleta} testID="camara-pantalla-completa">
+            {Platform.OS === 'web' &&
+              React.createElement('video', {
+                ref: videoWebRef,
+                autoPlay: true,
+                playsInline: true,
+                muted: true,
+                style: {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  backgroundColor: '#000',
+                  objectFit: 'cover',
+                },
+              })}
+            <View style={styles.camaraBarraSuperior}>
+              <View style={styles.camaraPildora}>
+                <View style={styles.puntoRojo} />
+                <Text style={styles.camaraTextoPildora}>{formatearSegundos(tiempoGrabacion)}</Text>
+              </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Cancelar grabación"
+                style={styles.camaraBotonCancelar}
+                onPress={() => detenerGrabacionWeb(false)}
+              >
+                <Text style={styles.camaraTextoCancelar}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.camaraBarraInferior}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Detener y adjuntar vídeo"
+                testID="boton-detener-grabacion"
+                style={styles.camaraDisparador}
+                onPress={() => detenerGrabacionWeb(true)}
+              >
+                <View style={styles.camaraDisparadorInterior} />
+              </TouchableOpacity>
+              <Text style={styles.camaraAyuda}>Pulsa para detener y adjuntar el vídeo</Text>
+            </View>
+          </View>
+        ) : (
         <View style={styles.modalOverlay}>
           <View style={styles.modalCamaraCard}>
             <View style={styles.cabeceraCamara}>
@@ -672,11 +718,10 @@ export default function MisTareasFamilia() {
                   muted: true,
                   style: {
                     width: '100%',
-                    height: alturaVistaPreviaCamara,
+                    height: 280,
                     backgroundColor: '#000',
                     borderRadius: 8,
-                    // En el móvil se ve la imagen entera (sale en vertical); en escritorio se rellena el recuadro
-                    objectFit: esMovil ? 'contain' : 'cover',
+                    objectFit: 'cover',
                   },
                 })}
             </View>
@@ -688,6 +733,7 @@ export default function MisTareasFamilia() {
             </View>
           </View>
         </View>
+        )}
       </Modal>
     </>
   );
@@ -1034,6 +1080,61 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
+
+  // Cámara a pantalla completa en el móvil (UT 1797)
+  camaraPantallaCompleta: { flex: 1, backgroundColor: '#000' },
+  camaraBarraSuperior: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 'max(16px, env(safe-area-inset-top))' as any,
+  },
+  camaraPildora: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  },
+  camaraTextoPildora: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+  camaraBotonCancelar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  },
+  camaraTextoCancelar: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  camaraBarraInferior: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    gap: 10,
+    paddingBottom: 'max(28px, env(safe-area-inset-bottom))' as any,
+    paddingTop: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+  },
+  camaraDisparador: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 4,
+    borderColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  camaraDisparadorInterior: { width: 30, height: 30, borderRadius: 6, backgroundColor: '#e53935' },
+  camaraAyuda: { color: '#fff', fontSize: 13, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 },
 
   // Estilos de la vista de grabación de vídeo
   modalCamaraCard: {
