@@ -9,6 +9,7 @@ import { useSesionTerapeuta } from '../../sesion/SesionTerapeuta';
 import { EstadoEvidencia, Evidencia, filtrarEvidencias, obtenerBandejaEvidencias } from '../../services/evidenciasService';
 import { marcarEntregaVistaPorLaTerapeuta, suscribirseANovedades } from '../../services/novedadesService';
 import { colores, textos } from '../../tema/kairos';
+import { useEsMovil } from '../../hooks/useEsMovil';
 
 // Nueva interfaz (KAIRÓS) · Pestaña «Evidencias» (Figma: «CORREGIR PRÁCTICAS - TERAPEUTA», versión de escritorio).
 // A la izquierda, la bandeja con las prácticas que han enviado las familias; a la derecha, la elegida para revisarla.
@@ -19,6 +20,7 @@ export default function EvidenciasTerapeuta() {
   // «?tarea=…»: se llega desde una tarjeta de «Evidencia por revisar» del inicio
   const { tarea: tareaDeRuta } = useLocalSearchParams<{ tarea?: string }>();
   const { terapeutaActual, datosVersion, alCambiarDatos } = useSesionTerapeuta();
+  const esMovil = useEsMovil(); // UT 1797: en el móvil, una sola columna
 
   const [lista, setLista] = useState<Evidencia[]>([]);
   const [cargando, setCargando] = useState(false);
@@ -98,9 +100,9 @@ export default function EvidenciasTerapeuta() {
 
   return (
     <PantallaTerapeuta pestana="evidencias">
-      <View style={estilos.cabecera}>
-        <View style={estilos.introduccion}>
-          <Text style={textos.titulo}>Bandeja de evidencias</Text>
+      <View style={[estilos.cabecera, esMovil && estilos.cabeceraMovil]}>
+        <View style={[estilos.introduccion, esMovil && estilos.introduccionMovil]}>
+          <Text style={esMovil ? textos.tituloMovil : textos.titulo}>Bandeja de evidencias</Text>
           <Text style={textos.cuerpo}>Una observación útil hoy puede facilitar la práctica de mañana.</Text>
         </View>
         <BarraFiltros busqueda={busqueda} onBuscar={setBusqueda} />
@@ -109,8 +111,8 @@ export default function EvidenciasTerapeuta() {
       {!terapeutaActual ? (
         <Text style={textos.cuerpo}>Elige quién eres en «Inicio».</Text>
       ) : (
-        <View style={estilos.columnas}>
-          <View style={estilos.bandeja}>
+        <View style={[estilos.columnas, esMovil && estilos.columnasMovil]}>
+          <View style={[estilos.bandeja, esMovil && estilos.bandejaMovil]}>
             <PestanasEvidencias
               activa={pestana}
               porRevisar={porRevisar.length}
@@ -144,7 +146,7 @@ export default function EvidenciasTerapeuta() {
             )}
           </View>
 
-          <View style={estilos.flex}>
+          <View style={esMovil ? undefined : estilos.flex}>
             {elegida ? <RevisionEvidencia key={elegida.id} evidencia={elegida} onEnviado={alEnviar} /> : null}
           </View>
         </View>
@@ -161,4 +163,9 @@ const estilos = StyleSheet.create({
   bandeja: { width: 437, gap: 24 },
   tarjetas: { gap: 16 },
   aviso: { padding: 16, borderRadius: 12, backgroundColor: colores.amarilloSuave },
+  // Móvil (UT 1797): la bandeja arriba y la práctica elegida debajo, a todo el ancho
+  cabeceraMovil: { gap: 16, marginBottom: 24 },
+  introduccionMovil: { gap: 8 },
+  columnasMovil: { flexDirection: 'column', alignItems: 'stretch' },
+  bandejaMovil: { width: '100%' },
 });

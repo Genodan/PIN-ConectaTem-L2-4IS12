@@ -35,6 +35,7 @@ export const FlechaVolver = () => {
 };
 
 const styles = StyleSheet.create({
-  boton: { paddingHorizontal: 12 },
+  // Zona táctil de al menos 44 px (UT 1797)
+  boton: { paddingHorizontal: 12, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   flecha: { fontSize: 24 },
 });

@@ -93,3 +93,42 @@ export const franjaDeSesion = (empiezaEn: string, duracionMin: number) => {
 
 // «10:00»
 export const horaDeSesion = (empiezaEn: string) => hora(new Date(empiezaEn));
+
+// ---------------------------------------------------------------------------------------------
+// Calendario del inicio: qué días tienen sesiones y cuáles de ellas ya tienen nota
+// ---------------------------------------------------------------------------------------------
+
+export interface SesionDeCalendario {
+  empiezaEn: string;
+  conNota: boolean;
+}
+
+// Sesiones agrupadas por día; la clave sale de `claveDeDia`
+export type SesionesPorDia = Record<string, SesionDeCalendario[]>;
+
+export const claveDeDia = (dia: Date): string => `${dia.getFullYear()}-${dia.getMonth()}-${dia.getDate()}`;
+
+// Sesiones de la terapeuta entre dos fechas (desde incluida, hasta excluida), por orden de hora
+export const obtenerSesionesDelRango = async (terapeutaId: string, desde: Date, hasta: Date): Promise<SesionDeCalendario[]> => {
+  const { data, error } = await supabase
+    .from('sesiones')
+    .select('empieza_en, notas ( id )')
+    .eq('terapeuta_id', terapeutaId)
+    .gte('empieza_en', desde.toISOString())
+    .lt('empieza_en', hasta.toISOString())
+    .order('empieza_en', { ascending: true });
+
+  if (error) throw new Error('No se pudieron cargar las sesiones del calendario: ' + error.message);
+
+  type Fila = { empieza_en: string; notas: Relacion<{ id: string }> };
+  return ((data ?? []) as Fila[]).map((f) => ({ empiezaEn: f.empieza_en, conNota: !!unoSolo(f.notas) }));
+};
+
+export const agruparSesionesPorDia = (sesiones: SesionDeCalendario[]): SesionesPorDia => {
+  const porDia: SesionesPorDia = {};
+  for (const sesion of sesiones) {
+    const clave = claveDeDia(new Date(sesion.empiezaEn));
+    (porDia[clave] ??= []).push(sesion);
+  }
+  return porDia;
+};

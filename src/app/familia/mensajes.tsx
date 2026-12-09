@@ -6,11 +6,13 @@ import { PantallaFamilia } from '../../components/kairos/PantallaFamilia';
 import { useSesionFamiliaOpcional } from '../../sesion/SesionFamilia';
 import { ConversacionesDeLaFamilia, obtenerConversacionesDeLaFamilia } from '../../services/mensajesService';
 import { textos } from '../../tema/kairos';
+import { useEsMovil } from '../../hooks/useEsMovil';
 
 // UT 1095 · Mensajes de la familia con su terapeuta (pestaña «Mi terapeuta» en la interfaz KAIRÓS).
 export default function MensajesFamiliaScreen() {
   const { pacienteId: paramId } = useLocalSearchParams<{ pacienteId?: string }>();
   const sesion = useSesionFamiliaOpcional();
+  const esMovil = useEsMovil();
   const pacienteId = paramId || sesion?.pacienteActual || undefined;
 
   const [conversaciones, setConversaciones] = useState<ConversacionesDeLaFamilia | null>(null);
@@ -33,7 +35,7 @@ export default function MensajesFamiliaScreen() {
   return (
     <PantallaFamilia pestana="terapeuta" pacienteId={pacienteId ?? null}>
       <View style={styles.contenido}>
-        <Text style={textos.titulo}>Mi terapeuta</Text>
+        <Text style={esMovil ? textos.tituloMovil : textos.titulo}>Mi terapeuta</Text>
 
         {!pacienteId ? (
           <Text style={styles.vacio}>Elige primero una familia en el panel.</Text>

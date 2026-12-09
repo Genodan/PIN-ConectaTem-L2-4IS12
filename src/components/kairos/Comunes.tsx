@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
 import { colores, fuentes, textos } from '../../tema/kairos';
+import { ZONA_TACTIL_MINIMA, useEsMovil } from '../../hooks/useEsMovil';
 
 // Piezas comunes de la nueva interfaz (KAIRÓS)
 
@@ -56,11 +57,19 @@ export const BotonCuadrado = ({
   texto: string;
   onPress: () => void;
   textoGrande?: boolean;
-}) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} style={estilos.botonCuadrado} onPress={onPress}>
-    <Text style={textoGrande ? estilos.textoBotonGrande : estilos.textoBotonCuadrado}>{texto}</Text>
-  </Pressable>
-);
+}) => {
+  const esMovil = useEsMovil();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={etiqueta}
+      style={[estilos.botonCuadrado, esMovil && estilos.botonCuadradoMovil]}
+      onPress={onPress}
+    >
+      <Text style={textoGrande ? estilos.textoBotonGrande : estilos.textoBotonCuadrado}>{texto}</Text>
+    </Pressable>
+  );
+};
 
 // ---- Campo de texto con etiqueta (estilo «Entrada» de Figma) ----
 export const CampoTexto = ({ etiqueta, style, ...props }: TextInputProps & { etiqueta: string }) => (
@@ -155,24 +164,32 @@ export const BarraFiltros = ({
   busqueda: string;
   onBuscar: (texto: string) => void;
   placeholder?: string;
-}) => (
-  <View style={estilos.filtros}>
-    <View style={[estilos.filtro, estilos.buscador]}>
-      <Image source={require('../../../assets/kairos/almohadilla.svg')} style={estilos.icono20} contentFit="contain" />
-      <TextInput
-        style={[textos.cuerpo, estilos.flex, estilos.campoBusqueda]}
-        placeholder={placeholder}
-        placeholderTextColor={colores.grisOscuro}
-        accessibilityLabel={placeholder.replace(/…$/, '')}
-        value={busqueda}
-        onChangeText={onBuscar}
-        autoCapitalize="none"
-      />
+}) => {
+  const esMovil = useEsMovil();
+  return (
+    <View style={estilos.filtros}>
+      <View style={[estilos.filtro, estilos.buscador, esMovil && estilos.buscadorMovil]}>
+        <Image source={require('../../../assets/kairos/almohadilla.svg')} style={estilos.icono20} contentFit="contain" />
+        <TextInput
+          style={[textos.cuerpo, estilos.flex, estilos.campoBusqueda]}
+          placeholder={placeholder}
+          placeholderTextColor={colores.grisOscuro}
+          accessibilityLabel={placeholder.replace(/…$/, '')}
+          value={busqueda}
+          onChangeText={onBuscar}
+          autoCapitalize="none"
+        />
+      </View>
+      {/* En móvil no se dibujan: no hacen nada y quitarían ancho al buscador (UT 1797) */}
+      {esMovil ? null : (
+        <>
+          <FiltroAdorno icono={require('../../../assets/kairos/luna.svg')} texto="Activos  ▾" />
+          <FiltroAdorno icono={require('../../../assets/kairos/filtro.svg')} texto="Todos  ▾" />
+        </>
+      )}
     </View>
-    <FiltroAdorno icono={require('../../../assets/kairos/luna.svg')} texto="Activos  ▾" />
-    <FiltroAdorno icono={require('../../../assets/kairos/filtro.svg')} texto="Todos  ▾" />
-  </View>
-);
+  );
+};
 
 const FiltroAdorno = ({ icono, texto }: { icono: ImageSource; texto: string }) => (
   <View style={[estilos.filtro, estilos.flex]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -207,6 +224,8 @@ const estilos = StyleSheet.create({
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingBottom: 16 },
   contenido: { gap: 16, paddingHorizontal: 24, paddingTop: 8 },
   botonCuadrado: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.fondo },
+  // Móvil: zona táctil de 44 px (UT 1797)
+  botonCuadradoMovil: { width: ZONA_TACTIL_MINIMA, height: ZONA_TACTIL_MINIMA },
   textoBotonCuadrado: { ...textos.tituloSeccion, lineHeight: 32 },
   textoBotonGrande: { ...textos.tituloSeccion, fontSize: 26, lineHeight: 32 },
   campo: { gap: 8 },
@@ -242,6 +261,7 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.blanco,
   },
   buscador: { width: 538, maxWidth: '40%' },
+  buscadorMovil: { width: '100%', maxWidth: '100%' },
   campoBusqueda: { paddingVertical: 14 },
   icono20: { width: 20, height: 20 },
   icono24: { width: 24, height: 24 },

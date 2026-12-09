@@ -19,6 +19,7 @@ import {
   obtenerInfoExtraPaciente,
 } from '../../services/inicioFamiliaService';
 import { colores, textos } from '../../tema/kairos';
+import { useEsMovil } from '../../hooks/useEsMovil';
 
 // Nueva interfaz (KAIRÓS) · Inicio de la familia (Figma: «INICIO - FAMILIA»).
 // El panel anterior de prácticas vive ahora en la pestaña «Mis tareas» (/familia/tareas)
@@ -26,6 +27,7 @@ import { colores, textos } from '../../tema/kairos';
 export default function InicioFamilia() {
   const router = useRouter();
   const sesion = useSesionFamiliaOpcional();
+  const esMovil = useEsMovil();
   const { width } = useWindowDimensions();
   const esEscritorio = width >= 960;
 
@@ -124,7 +126,7 @@ export default function InicioFamilia() {
             <Text style={styles.textoVacio}>No hay familias disponibles en la base de datos.</Text>
           ) : (
             <View style={styles.pickerContainer}>
-              <Picker
+              <Picker style={{ height: 44 }}
                 testID="picker-familia-inicio"
                 selectedValue={pacienteActual}
                 onValueChange={(valor) => valor && elegirPaciente(valor)}
@@ -143,7 +145,7 @@ export default function InicioFamilia() {
 
         {/* Saludo principal */}
         <View style={styles.saludo}>
-          <Text style={textos.titulo}>Hola, familia</Text>
+          <Text style={esMovil ? textos.tituloMovil : textos.titulo}>Hola, familia</Text>
           <Text style={styles.subtituloSaludo}>
             {nombreNino ? `Hoy damos un paso más con ${nombreNino}.` : 'Hoy damos un paso más juntos.'}
           </Text>

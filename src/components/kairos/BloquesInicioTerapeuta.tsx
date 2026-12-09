@@ -12,7 +12,8 @@ import {
   patronDeModulo,
   porcentaje,
 } from '../../services/inicioTerapeutaService';
-import { SesionDelDia, horaDeSesion } from '../../services/notasSesionService';
+import { SesionDelDia, SesionesPorDia, claveDeDia, horaDeSesion } from '../../services/notasSesionService';
+import { ZONA_TACTIL_MINIMA, useEsMovil } from '../../hooks/useEsMovil';
 
 // Bloques del inicio de la terapeuta (Figma: «INICIO - TERAPEUTA»). Solo muestran datos.
 
@@ -48,23 +49,41 @@ export interface DatoIndicador {
   subtitulo: string;
 }
 
-export const ResumenIndicadores = ({ indicadores, style }: { indicadores: DatoIndicador[]; style?: StyleProp<ViewStyle> }) => (
-  <View style={[estilos.indicadores, style]}>
-    {indicadores.map((i, n) => (
-      <View
-        key={i.titulo}
-        style={[estilos.indicador, n < indicadores.length - 1 && estilos.indicadorConBorde]}
-        accessibilityLabel={`${i.valor} ${i.titulo}`}
-      >
-        <Text style={[textos.numero, { color: i.color }]}>{i.valor}</Text>
-        <View style={estilos.descripcion}>
-          <Text style={textos.cuerpoGrande}>{i.titulo}</Text>
-          <Text style={textos.cuerpo}>{i.subtitulo}</Text>
+// «enLista»: en móvil, un contador debajo de otro (para títulos largos como «Tareas completadas»)
+export const ResumenIndicadores = ({
+  indicadores,
+  style,
+  enLista = false,
+}: {
+  indicadores: DatoIndicador[];
+  style?: StyleProp<ViewStyle>;
+  enLista?: boolean;
+}) => {
+  const esMovil = useEsMovil();
+  const apilado = esMovil && enLista;
+  return (
+    <View style={[estilos.indicadores, esMovil && estilos.indicadoresMovil, apilado && estilos.indicadoresApilados, style]}>
+      {indicadores.map((i, n) => (
+        <View
+          key={i.titulo}
+          style={[
+            estilos.indicador,
+            esMovil && estilos.indicadorMovil,
+            apilado && estilos.indicadorApilado,
+            n < indicadores.length - 1 && (apilado ? estilos.indicadorApiladoConBorde : estilos.indicadorConBorde),
+          ]}
+          accessibilityLabel={`${i.valor} ${i.titulo}`}
+        >
+          <Text style={[textos.numero, { color: i.color }]}>{i.valor}</Text>
+          <View style={[estilos.descripcion, apilado && estilos.descripcionApilada]}>
+            <Text style={esMovil ? textos.cuerpoSemibold : textos.cuerpoGrande}>{i.titulo}</Text>
+            <Text style={esMovil ? textos.micro : textos.cuerpo}>{i.subtitulo}</Text>
+          </View>
         </View>
-      </View>
-    ))}
-  </View>
-);
+      ))}
+    </View>
+  );
+};
 
 // ---- «Hagamos memoria»: los tres contadores del inicio ----
 export const Indicadores = ({ sesiones, evidencias, pacientes }: { sesiones: number; evidencias: number; pacientes: number }) => (
@@ -86,16 +105,24 @@ export const CabeceraSeccion = ({
   titulo: string;
   onVerTodos?: () => void;
   textoEnlace?: string;
-}) => (
-  <View style={estilos.cabeceraSeccion}>
-    <Text style={[textos.tituloSeccion, estilos.flex]}>{titulo}</Text>
-    {onVerTodos && (
-      <Pressable accessibilityRole="link" accessibilityLabel={`${textoEnlace.replace(' →', '')}: ${titulo}`} onPress={onVerTodos}>
-        <Text style={textos.cuerpo}>{textoEnlace}</Text>
-      </Pressable>
-    )}
-  </View>
-);
+}) => {
+  const esMovil = useEsMovil();
+  return (
+    <View style={estilos.cabeceraSeccion}>
+      <Text style={[textos.tituloSeccion, estilos.flex]}>{titulo}</Text>
+      {onVerTodos && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${textoEnlace.replace(' →', '')}: ${titulo}`}
+          style={esMovil && estilos.enlaceMovil}
+          onPress={onVerTodos}
+        >
+          <Text style={textos.cuerpo}>{textoEnlace}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+};
 
 // ---- «Evidencia por revisar» ----
 export const TarjetaEvidencia = ({ evidencia, onPress, hoy }: { evidencia: EvidenciaPorRevisar; onPress: () => void; hoy?: Date }) => {
@@ -122,15 +149,23 @@ export const TarjetaEvidencia = ({ evidencia, onPress, hoy }: { evidencia: Evide
 // ---- «Pacientes activos» con su progreso ----
 export const TarjetaPaciente = ({ paciente, onVerFicha }: { paciente: PacienteConProgreso; onVerFicha: () => void }) => {
   const pct = porcentaje(paciente.completadas, paciente.total);
+  const esMovil = useEsMovil();
+  // En móvil, la tarjeta entera es la zona táctil (el enlace «Ver ficha →» solo mide 16 px de alto)
+  const Contenedor = esMovil ? Pressable : View;
+  const propsContenedor = esMovil ? { accessibilityRole: 'link' as const, onPress: onVerFicha } : {};
   return (
-    <View style={estilos.tarjetaPaciente} testID="tarjeta-paciente">
+    <Contenedor style={estilos.tarjetaPaciente} testID="tarjeta-paciente" {...propsContenedor}>
       <Image source={avatarDe(paciente.id)} style={estilos.avatar} contentFit="cover" />
       <View style={estilos.datosPaciente}>
         <View style={estilos.fila}>
           <Text style={[textos.nombre, estilos.flex]}>{paciente.nombreNino}</Text>
-          <Pressable accessibilityRole="link" onPress={onVerFicha}>
+          {esMovil ? (
             <Text style={textos.micro}>Ver ficha →</Text>
-          </Pressable>
+          ) : (
+            <Pressable accessibilityRole="link" onPress={onVerFicha}>
+              <Text style={textos.micro}>Ver ficha →</Text>
+            </Pressable>
+          )}
         </View>
         <View style={estilos.progreso}>
           <View style={estilos.fila}>
@@ -143,20 +178,33 @@ export const TarjetaPaciente = ({ paciente, onVerFicha }: { paciente: PacienteCo
           </View>
         </View>
       </View>
-    </View>
+    </Contenedor>
   );
 };
 
+// «16:00», «16:00 y 18:00», «9:00, 16:00 y 18:00»
+const listaDeHoras = (horas: string[]) =>
+  horas.length <= 1 ? horas.join('') : `${horas.slice(0, -1).join(', ')} y ${horas[horas.length - 1]}`;
+
+const MAXIMO_PUNTOS = 3;
+
 // ---- Calendario del mes: el día elegido decide qué notas se ven ----
+// `sesionesPorDia` pinta bajo cada día un punto por sesión: amarillo si aún no tiene nota y verde si ya la tiene.
+// `onCambiarVista` avisa de las fechas que se ven (de `desde` incluida a `hasta` excluida) para cargar sus sesiones.
 export const CalendarioInicio = ({
   hoy = new Date(),
   diaElegido,
   onElegirDia,
+  sesionesPorDia = {},
+  onCambiarVista,
 }: {
   hoy?: Date;
   diaElegido: Date;
   onElegirDia: (dia: Date) => void;
+  sesionesPorDia?: SesionesPorDia;
+  onCambiarVista?: (desde: Date, hasta: Date) => void;
 }) => {
+  const esMovil = useEsMovil();
   const elegido = inicioDelDia(diaElegido).getTime();
   const [vista, setVista] = useState({ anio: diaElegido.getFullYear(), mes: diaElegido.getMonth() });
 
@@ -174,6 +222,19 @@ export const CalendarioInicio = ({
   const semanas = Math.ceil((desfase + ultimo.getDate()) / 7);
   const dias = Array.from({ length: semanas * 7 }, (_, i) => new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i));
 
+  // Cada vez que cambia el mes que se ve, se avisa de las fechas que cubre la cuadrícula
+  const avisarVista = React.useRef(onCambiarVista);
+  avisarVista.current = onCambiarVista;
+  const tiempoDesde = inicio.getTime();
+  const tiempoHasta = dias[dias.length - 1].getTime();
+  useEffect(() => {
+    const ultimoDia = new Date(tiempoHasta);
+    avisarVista.current?.(
+      new Date(tiempoDesde),
+      new Date(ultimoDia.getFullYear(), ultimoDia.getMonth(), ultimoDia.getDate() + 1),
+    );
+  }, [tiempoDesde, tiempoHasta]);
+
   const irAMes = (cambio: number) =>
     setVista((v) => {
       const f = new Date(v.anio, v.mes + cambio, 1);
@@ -189,46 +250,84 @@ export const CalendarioInicio = ({
     onElegirDia(new Date(diaDeHoy));
   };
 
+  // «25 nov · 2 sesiones · 11:00 y 15:00»: lo que hay en el día elegido
+  const sesionesElegido = sesionesPorDia[claveDeDia(new Date(elegido))] ?? [];
+  const resumenDelElegido =
+    sesionesElegido.length === 0
+      ? null
+      : `${new Date(elegido).getDate()} ${NOMBRES_MESES[new Date(elegido).getMonth()].slice(0, 3)} · ` +
+        `${sesionesElegido.length === 1 ? '1 sesión' : `${sesionesElegido.length} sesiones`} · ` +
+        listaDeHoras(sesionesElegido.map((s) => horaDeSesion(s.empiezaEn)));
+
   return (
-    <View style={estilos.calendario} testID="calendario-inicio">
+    <View style={[estilos.calendario, esMovil && estilos.calendarioMovil]} testID="calendario-inicio">
       <View style={estilos.cabeceraMes}>
         <Text style={[estilos.tituloMes, estilos.flex]}>{`${nombreMes.charAt(0).toUpperCase()}${nombreMes.slice(1)} ${vista.anio}`}</Text>
         {estasEnHoy ? null : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Volver a hoy" style={estilos.botonHoy} onPress={volverAHoy}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Volver a hoy" style={[estilos.botonHoy, esMovil && estilos.botonMovil]} onPress={volverAHoy}>
             <Text style={textos.cuerpoSemibold}>Hoy</Text>
           </Pressable>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Mes anterior" style={estilos.botonMes} onPress={() => irAMes(-1)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mes anterior" style={[estilos.botonMes, esMovil && estilos.botonMovil]} onPress={() => irAMes(-1)}>
           <Text style={estilos.flechaMes}>‹</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Mes siguiente" style={estilos.botonMes} onPress={() => irAMes(1)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mes siguiente" style={[estilos.botonMes, esMovil && estilos.botonMovil]} onPress={() => irAMes(1)}>
           <Text style={estilos.flechaMes}>›</Text>
         </Pressable>
       </View>
-      <View style={estilos.semana}>
+      <View style={[estilos.semana, esMovil && estilos.semanaMovil]}>
         {INICIALES_DIAS.map((d) => (
           <Text key={d} style={estilos.inicialDia}>{d}</Text>
         ))}
       </View>
       {Array.from({ length: semanas }, (_, s) => (
-        <View key={s} style={estilos.semana}>
+        <View key={s} style={[estilos.semana, esMovil && estilos.semanaMovil]}>
           {dias.slice(s * 7, s * 7 + 7).map((d) => {
             const fueraDeMes = d.getMonth() !== vista.mes;
             const esElegido = d.getTime() === elegido;
+            const sesionesDelDia = sesionesPorDia[claveDeDia(d)] ?? [];
+            const conNota = sesionesDelDia.filter((s) => s.conNota).length;
             return (
               <Pressable
                 key={d.getTime()}
                 accessibilityRole="button"
                 accessibilityState={{ selected: esElegido }}
-                style={[estilos.dia, esElegido && estilos.diaElegido]}
+                accessibilityLabel={
+                  sesionesDelDia.length === 0
+                    ? undefined
+                    : `${d.getDate()} de ${NOMBRES_MESES[d.getMonth()]}, ${sesionesDelDia.length === 1 ? '1 sesión' : `${sesionesDelDia.length} sesiones`}` +
+                      (conNota === 0 ? '' : `, ${conNota === 1 ? '1 con nota' : `${conNota} con nota`}`)
+                }
+                style={[estilos.dia, esMovil && estilos.diaMovil, esElegido && estilos.diaElegido]}
                 onPress={() => onElegirDia(d)}
               >
                 <Text style={[textos.cuerpo, fueraDeMes && estilos.textoFueraDeMes]}>{d.getDate()}</Text>
+                {sesionesDelDia.length > 0 ? (
+                  <View style={estilos.puntos}>
+                    {sesionesDelDia.slice(0, MAXIMO_PUNTOS).map((s, i) => (
+                      <View
+                        key={i}
+                        testID={s.conNota ? 'punto-con-nota' : 'punto-sin-nota'}
+                        style={[
+                          estilos.punto,
+                          s.conNota
+                            ? esElegido ? estilos.puntoConNotaElegido : estilos.puntoConNota
+                            : esElegido ? estilos.puntoSinNotaElegido : estilos.puntoSinNota,
+                        ]}
+                      />
+                    ))}
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}
         </View>
       ))}
+      {resumenDelElegido ? (
+        <Text testID="resumen-dia-elegido" style={estilos.resumenDia}>
+          {resumenDelElegido}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -271,6 +370,7 @@ export const NotasRapidas = ({
   error: string | null;
   onAmpliar: () => void;
 }) => {
+  const esMovil = useEsMovil();
   const conNota = sesiones.filter((s) => s.nota);
   const esHoy = inicioDelDia(dia).getTime() === inicioDelDia(hoy).getTime();
   return (
@@ -283,7 +383,13 @@ export const NotasRapidas = ({
           <Text style={textos.tituloSeccion}>Notas rápidas</Text>
           <Text style={textos.cuerpo}>{esHoy ? 'Hoy' : fechaLarga(dia)}</Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Abrir las notas del día" onPress={onAmpliar} hitSlop={8}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir las notas del día"
+          onPress={onAmpliar}
+          hitSlop={8}
+          style={esMovil && estilos.botonMovil}
+        >
           <Image source={require('../../../assets/kairos/expandir.svg')} style={estilos.iconoExpandir} contentFit="contain" />
         </Pressable>
       </View>
@@ -319,6 +425,18 @@ const estilos = StyleSheet.create({
   indicadores: { flexDirection: 'row', height: 164, padding: 16, borderRadius: 24, backgroundColor: colores.blanco },
   indicador: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 },
   indicadorConBorde: { borderRightWidth: 1, borderRightColor: colores.gris },
+  // Móvil: sin altura fija (el texto cabe en varias líneas) y con menos margen interior
+  indicadoresMovil: { height: undefined, minHeight: 164, padding: 8 },
+  indicadorMovil: { paddingHorizontal: 10, gap: 12 },
+  indicadoresApilados: { flexDirection: 'column', height: 'auto', minHeight: 0 },
+  indicadorApilado: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8 },
+  descripcionApilada: { flex: 1, alignItems: 'flex-start' },
+  indicadorApiladoConBorde: { borderBottomWidth: 1, borderBottomColor: colores.gris },
+  enlaceMovil: { minHeight: ZONA_TACTIL_MINIMA, justifyContent: 'center' },
+  botonMovil: { minWidth: ZONA_TACTIL_MINIMA, minHeight: ZONA_TACTIL_MINIMA, alignItems: 'center', justifyContent: 'center' },
+  calendarioMovil: { paddingHorizontal: 8, paddingVertical: 16 },
+  semanaMovil: { gap: 0 },
+  diaMovil: { height: ZONA_TACTIL_MINIMA },
   descripcion: { gap: 4 },
   cabeceraSeccion: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
   // Evidencias
@@ -345,6 +463,15 @@ const estilos = StyleSheet.create({
   inicialDia: { ...textos.cuerpo, flex: 1, textAlign: 'center', color: colores.diaSemana },
   dia: { flex: 1, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   diaElegido: { backgroundColor: colores.amarillo },
+  // Un punto por sesión bajo el número del día (UT calendario con indicadores)
+  puntos: { position: 'absolute', bottom: 1, flexDirection: 'row', gap: 3, pointerEvents: 'none' },
+  punto: { width: 6, height: 6, borderRadius: 3 },
+  puntoSinNota: { backgroundColor: colores.amarillo },
+  puntoConNota: { backgroundColor: colores.verde },
+  // Sobre el día elegido (fondo amarillo) los puntos cambian de color para no perderse
+  puntoSinNotaElegido: { backgroundColor: colores.negro },
+  puntoConNotaElegido: { backgroundColor: colores.verdeOscuro },
+  resumenDia: { fontFamily: fuentes.regular, fontSize: 13, color: colores.verde },
   textoFueraDeMes: { color: colores.diaFueraDeMes },
   // Sesiones
   sesiones: { gap: 16, padding: 24 },

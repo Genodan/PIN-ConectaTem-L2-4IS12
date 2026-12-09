@@ -499,6 +499,7 @@ const estilos = StyleSheet.create({
   pestanas: { flexDirection: 'row', gap: 16 },
   pestana: {
     width: 157,
+    flexShrink: 1, // en pantallas estrechas (móvil, UT 1797) las tres caben en el ancho
     height: 49,
     borderRadius: 8,
     borderWidth: 1,

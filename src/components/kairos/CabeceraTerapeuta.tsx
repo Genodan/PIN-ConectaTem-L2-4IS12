@@ -3,10 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { colores, textos } from '../../tema/kairos';
+import { ZONA_TACTIL_MINIMA, useEsMovil } from '../../hooks/useEsMovil';
+import { CampanaNotificaciones } from './CampanaNotificaciones';
 
 // Cabecera de la nueva interfaz (Figma: «Cabecera Terapeuta»): logo (lleva al inicio de la app), «Espacio terapeuta», nombre y campana.
-export const CabeceraTerapeuta = ({ nombre }: { nombre: string | null }) => {
+export const CabeceraTerapeuta = ({ nombre, terapeutaId }: { nombre: string | null; terapeutaId?: string | null }) => {
   const router = useRouter();
+  const esMovil = useEsMovil();
 
   const irAlPrincipio = () => {
     if (typeof router.replace === 'function') {
@@ -17,13 +20,14 @@ export const CabeceraTerapeuta = ({ nombre }: { nombre: string | null }) => {
   };
 
   return (
-    <View style={styles.cabecera}>
+    <View style={[styles.cabecera, esMovil && styles.cabeceraMovil]}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel="Volver al inicio de la aplicación"
         testID="logo-cabecera-terapeuta"
         onPress={irAlPrincipio}
         hitSlop={8}
+        style={styles.botonLogo}
       >
         <Image
           source={require('../../../assets/kairos/logo-cabecera.png')}
@@ -32,12 +36,16 @@ export const CabeceraTerapeuta = ({ nombre }: { nombre: string | null }) => {
           accessibilityLabel="KAIRÓS"
         />
       </Pressable>
-      <Text style={[textos.cuerpo, styles.espacio]}>Espacio terapeuta</Text>
-      {nombre ? <Text style={textos.cuerpo}>{nombre}</Text> : null}
-      {/* Campana de avisos: de momento solo visual (los mensajes se dejan para más adelante) */}
-      <View style={styles.campana}>
-        <Image source={require('../../../assets/kairos/campana.svg')} style={styles.iconoCampana} contentFit="contain" />
-      </View>
+      <Text style={[textos.cuerpo, styles.espacio]} numberOfLines={1}>
+        Espacio terapeuta
+      </Text>
+      {nombre ? (
+        <Text style={[textos.cuerpo, styles.nombre]} numberOfLines={1}>
+          {nombre}
+        </Text>
+      ) : null}
+      {/* Campana de notificaciones (UT 1139): mensajes de las familias y entregas sin abrir */}
+      <CampanaNotificaciones rol="terapeuta" id={terapeutaId} />
     </View>
   );
 };
@@ -54,8 +62,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colores.bordeCabecera,
   },
+  cabeceraMovil: { paddingLeft: 16, paddingRight: 16, gap: 12 },
+  // Zona táctil de 44 px alrededor del logo
+  botonLogo: { minWidth: ZONA_TACTIL_MINIMA, minHeight: ZONA_TACTIL_MINIMA, alignItems: 'center', justifyContent: 'center' },
   logo: { width: 34, height: 31 },
+  nombre: { flexShrink: 1 },
   espacio: { flex: 1, color: colores.textoSecundario },
-  campana: { padding: 8, borderRadius: 999, backgroundColor: colores.blanco },
-  iconoCampana: { width: 18.6, height: 20 },
 });

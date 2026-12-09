@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
 import { colores, fuentes, textos } from '../../tema/kairos';
+import { ZONA_TACTIL_MINIMA, useEsMovil } from '../../hooks/useEsMovil';
 import { CabeceraSeccion, ResumenIndicadores, avatarDe } from './BloquesInicioTerapeuta';
 import { Aviso, BotonPrincipal, BotonSecundario, CampoTexto, MensajesNuevos } from './Comunes';
 import { patronDeModulo } from '../../services/inicioTerapeutaService';
@@ -109,12 +110,13 @@ export const FichaPaciente = ({
     }
   };
 
+  const esMovil = useEsMovil();
   const nombreCompleto = [datos.nombreNino, datos.apellidos].filter(Boolean).join(' ');
   const edad = edadYNacimiento(datos.fechaNacimiento, hoy);
   const tareas = historialCompleto ? ficha.historial : ficha.historial.slice(0, TAREAS_VISIBLES);
 
   return (
-    <View style={estilos.ficha} testID="ficha-paciente">
+    <View style={[estilos.ficha, esMovil && estilos.fichaMovil]} testID="ficha-paciente">
       {soloLectura ? (
         <View style={estilos.avisoArchivado} testID="aviso-archivado">
           <Text style={textos.cuerpoSemibold}>{`Traspasado a ${soloLectura.traspasadoA} el ${fechaDeNota(soloLectura.fecha)}`}</Text>
@@ -124,33 +126,39 @@ export const FichaPaciente = ({
 
       {/* Datos personales */}
       <View style={estilos.datos}>
-        <View style={estilos.cabecera}>
-          <View style={estilos.foto}>
-            <Image source={avatarDe(datos.id)} style={estilos.avatar} contentFit="cover" />
+        <View style={[estilos.cabecera, esMovil && estilos.cabeceraMovil]}>
+          <View style={[estilos.foto, esMovil && estilos.fotoMovil]}>
+            <Image source={avatarDe(datos.id)} style={[estilos.avatar, esMovil && estilos.fotoMovil]} contentFit="cover" />
           </View>
           <View style={estilos.identidad}>
             <View style={estilos.filaNombre}>
-              <Text style={estilos.nombre}>{nombreCompleto}</Text>
+              <Text style={[estilos.nombre, esMovil && estilos.nombreMovil]}>{nombreCompleto}</Text>
               {soloLectura ? null : (
-                <Pressable accessibilityRole="button" accessibilityLabel="Editar los datos del niño" onPress={onEditar} hitSlop={8}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Editar los datos del niño"
+                  onPress={onEditar}
+                  hitSlop={8}
+                  style={esMovil && estilos.botonTactil}
+                >
                   <Image source={require('../../../assets/kairos/editar.svg')} style={estilos.iconoEditar} contentFit="contain" />
                 </Pressable>
               )}
             </View>
-            {edad ? <Text style={estilos.datoGris}>{edad}</Text> : null}
-            <Text style={estilos.datoGris}>{`#${datos.identificador}`}</Text>
+            {edad ? <Text style={[estilos.datoGris, esMovil && estilos.datoGrisMovil]}>{edad}</Text> : null}
+            <Text style={[estilos.datoGris, esMovil && estilos.datoGrisMovil]}>{`#${datos.identificador}`}</Text>
           </View>
           {onVerMensajes && !soloLectura ? (
-            <BotonMensajes sinLeer={mensajesSinLeer} onPress={onVerMensajes} />
+            <BotonMensajes sinLeer={mensajesSinLeer} onPress={onVerMensajes} movil={esMovil} />
           ) : null}
         </View>
 
         <View style={estilos.contacto}>
-          <View style={estilos.fila}>
-            <Entrada icono={require('../../../assets/kairos/correo.svg')} tamIcono={20} valor={datos.email} vacio="Correo electrónico" />
-            <View style={[estilos.flex, estilos.fila, estilos.telefonos]}>
-              <Entrada icono={require('../../../assets/kairos/telefono.svg')} tamIcono={24} valor={datos.telefono} vacio="Nº teléfono" />
-              <Entrada icono={require('../../../assets/kairos/telefono.svg')} tamIcono={24} valor={datos.telefonoFijo} vacio="Nº teléfono fijo" />
+          <View style={[estilos.fila, esMovil && estilos.filaEnColumna]}>
+            <Entrada icono={require('../../../assets/kairos/correo.svg')} tamIcono={20} valor={datos.email} vacio="Correo electrónico" apilada={esMovil} />
+            <View style={[estilos.flex, estilos.fila, estilos.telefonos, esMovil && estilos.filaTelefonosMovil]}>
+              <Entrada icono={require('../../../assets/kairos/telefono.svg')} tamIcono={24} valor={datos.telefono} vacio="Nº teléfono" apilada={esMovil} />
+              <Entrada icono={require('../../../assets/kairos/telefono.svg')} tamIcono={24} valor={datos.telefonoFijo} vacio="Nº teléfono fijo" apilada={esMovil} />
             </View>
           </View>
           <View style={estilos.tutores}>
@@ -168,7 +176,8 @@ export const FichaPaciente = ({
         <View style={estilos.seccion}>
           <Text style={textos.tituloSeccion}>Progreso</Text>
           <ResumenIndicadores
-            style={estilos.indicadores}
+            style={[estilos.indicadores, esMovil && estilos.indicadoresMovil]}
+            enLista
             indicadores={[
               { valor: ficha.completadas, color: colores.amarillo, titulo: 'Tareas completadas', subtitulo: 'Evidencias recibidas' },
               { valor: ficha.pendientes, color: colores.naranja, titulo: 'Pendientes', subtitulo: 'Por hacer en casa' },
@@ -190,7 +199,7 @@ export const FichaPaciente = ({
         {/* Notas de las sesiones */}
         <View style={estilos.seccion}>
           <CabeceraSeccion titulo="Notas" textoEnlace="Ver todas →" onVerTodos={ficha.notas.length > 0 ? onVerTodasLasNotas : undefined} />
-          <View style={estilos.cajaNotas}>
+          <View style={[estilos.cajaNotas, esMovil && estilos.cajaNotasMovil]}>
             {ficha.notas.length === 0 ? (
               <Text style={textos.cuerpo}>Todavía no hay notas de sus sesiones.</Text>
             ) : (
@@ -229,7 +238,7 @@ export const FichaPaciente = ({
 
           {/* Desplegable inline de «Asignar nueva práctica»: se sincroniza en vivo con los módulos de abajo */}
           {!soloLectura && asignarAbierto ? (
-            <View style={estilos.panelAsignar} testID="panel-asignar-practica">
+            <View style={[estilos.panelAsignar, esMovil && estilos.panelAsignarMovil]} testID="panel-asignar-practica">
               <Text style={textos.cuerpoGrande}>Nueva práctica para {datos.nombreNino}</Text>
 
               <View style={estilos.campoAsignar}>
@@ -415,7 +424,7 @@ const ESTILO_ESTADO: Record<EstadoHistorial, object> = {
 
 // Botón «Mensajes»: borde verde, o naranja si hay mensajes sin leer.
 // Al pasar el ratón por encima (web) se invierten los colores: fondo del color del borde y texto blanco.
-const BotonMensajes = ({ sinLeer, onPress }: { sinLeer: number; onPress: () => void }) => {
+const BotonMensajes = ({ sinLeer, onPress, movil = false }: { sinLeer: number; onPress: () => void; movil?: boolean }) => {
   const [encima, setEncima] = useState(false);
   const hayNuevos = sinLeer > 0;
   return (
@@ -427,6 +436,7 @@ const BotonMensajes = ({ sinLeer, onPress }: { sinLeer: number; onPress: () => v
       onHoverOut={() => setEncima(false)}
       style={[
         estilos.botonMensajes,
+        movil && estilos.botonMensajesMovil,
         hayNuevos && estilos.botonMensajesNuevos,
         encima && { backgroundColor: hayNuevos ? colores.naranja : colores.verde },
       ]}
@@ -439,8 +449,21 @@ const BotonMensajes = ({ sinLeer, onPress }: { sinLeer: number; onPress: () => v
 };
 
 // Campo de solo lectura con icono (estilo «Entrada» de Figma); si no hay dato, el texto va en gris
-const Entrada = ({ icono, tamIcono = 20, valor, vacio }: { icono?: ImageSource; tamIcono?: number; valor: string | null; vacio: string }) => (
-  <View style={[estilos.entrada, estilos.flex]}>
+// «apilada»: la casilla ocupa su propia fila (móvil); si no, reparte el ancho con las de su fila
+const Entrada = ({
+  icono,
+  tamIcono = 20,
+  valor,
+  vacio,
+  apilada = false,
+}: {
+  icono?: ImageSource;
+  tamIcono?: number;
+  valor: string | null;
+  vacio: string;
+  apilada?: boolean;
+}) => (
+  <View style={[estilos.entrada, apilada ? estilos.entradaApilada : estilos.flex]}>
     {icono ? <Image source={icono} style={{ width: tamIcono, height: tamIcono }} contentFit="contain" /> : null}
     <Text style={[textos.cuerpo, !valor && estilos.textoVacio, estilos.flex]} numberOfLines={1}>
       {valor ?? vacio}
@@ -520,6 +543,19 @@ const estilos = StyleSheet.create({
   textoBlanco: { color: colores.blanco },
   botonMensajesNuevos: { borderColor: colores.naranja, borderWidth: 2 },
   datoGris: { fontFamily: fuentes.bold, fontSize: 20, color: colores.gris },
+  // Móvil (UT 1797): una columna, foto más pequeña y zonas táctiles de 44 px
+  fichaMovil: { gap: 40, paddingHorizontal: 16, paddingVertical: 24 },
+  cabeceraMovil: { flexWrap: 'wrap', gap: 16, minHeight: 80 },
+  fotoMovil: { width: 80, height: 80 },
+  nombreMovil: { fontSize: 24 },
+  datoGrisMovil: { fontSize: 16 },
+  botonTactil: { width: ZONA_TACTIL_MINIMA, height: ZONA_TACTIL_MINIMA, alignItems: 'center', justifyContent: 'center' },
+  botonMensajesMovil: { width: '100%', justifyContent: 'center' },
+  filaEnColumna: { flexDirection: 'column', alignItems: 'stretch' },
+  filaTelefonosMovil: { flex: 0, alignSelf: 'stretch', flexDirection: 'column', alignItems: 'stretch' },
+  indicadoresMovil: { height: 'auto' },
+  cajaNotasMovil: { padding: 16 },
+  panelAsignarMovil: { padding: 16 },
   contacto: { gap: 12 },
   telefonos: { gap: 10 },
   tutores: { gap: 8 },
@@ -534,6 +570,7 @@ const estilos = StyleSheet.create({
     borderColor: colores.gris,
     backgroundColor: colores.blanco,
   },
+  entradaApilada: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   entradaAncha: { padding: 14, borderRadius: 8, borderWidth: 1, borderColor: colores.gris, backgroundColor: colores.blanco },
   textoVacio: { ...textos.cuerpo, color: colores.gris },
   textoError: { color: colores.naranja },

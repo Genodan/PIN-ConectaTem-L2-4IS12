@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BotonTactil } from './BotonTactil';
 import {
   AutorMensaje,
   Mensaje,
@@ -120,7 +121,7 @@ export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario,
             maxLength={1000}
             editable={!enviando}
           />
-          <Button title={enviando ? 'Enviando...' : 'Enviar'} onPress={enviar} disabled={enviando || !texto.trim()} />
+          <BotonTactil title={enviando ? 'Enviando...' : 'Enviar'} onPress={enviar} disabled={enviando || !texto.trim()} />
         </View>
       )}
     </View>

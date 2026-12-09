@@ -250,6 +250,10 @@ const styles = StyleSheet.create({
   flechaMes: {
     paddingHorizontal: 14,
     paddingVertical: 4,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   textoFlecha: {
     fontSize: 22,
@@ -274,7 +278,7 @@ const styles = StyleSheet.create({
   },
   celda: {
     flex: 1,
-    height: 36,
+    height: 44, // zona táctil de 44 px (UT 1797)
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,

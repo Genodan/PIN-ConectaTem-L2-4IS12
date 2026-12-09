@@ -4,16 +4,18 @@ import { PantallaTerapeuta } from '../../components/kairos/PantallaTerapeuta';
 import { GestionModulosKairos } from '../../components/kairos/GestionModulosKairos';
 import { useSesionTerapeuta } from '../../sesion/SesionTerapeuta';
 import { colores, textos } from '../../tema/kairos';
+import { useEsMovil } from '../../hooks/useEsMovil';
 
 // Pestaña «Prácticas» (interfaz KAIRÓS): creación y edición de módulos personalizados
 // con objetivo, ideas de materiales y vista previa del vídeo guía (enlace o archivo).
 export default function PracticasTerapeuta() {
   const { terapeutaActual, alCambiarDatos } = useSesionTerapeuta();
+  const esMovil = useEsMovil();
 
   return (
     <PantallaTerapeuta pestana="practicas">
       <View style={styles.cabecera}>
-        <Text style={textos.titulo}>Prepara el siguiente módulo</Text>
+        <Text style={esMovil ? textos.tituloMovil : textos.titulo}>Prepara el siguiente módulo</Text>
         <Text style={styles.subtitulo}>
           Crea o edita módulos personalizados con objetivo, ideas de materiales y vídeo guía de apoyo.
         </Text>

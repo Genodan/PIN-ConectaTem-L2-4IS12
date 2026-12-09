@@ -678,7 +678,7 @@ const estilos = StyleSheet.create({
 
   // Slider Crear / Editar
   sliderContenedor: {
-    height: 44,
+    height: 48, // cada pestaña mide 44 px de alto (zona táctil)
     borderRadius: 12,
     backgroundColor: colores.fondo,
     flexDirection: 'row',

@@ -161,7 +161,7 @@ export default function BuscarFeedbacksScreen() {
         <View style={styles.tarjetaSelector}>
           <Text style={styles.labelSelector}>Cambiar paciente:</Text>
           <View style={styles.pickerWrapper}>
-            <Picker
+            <Picker style={{ height: 44 }}
               selectedValue={pacienteActual}
               onValueChange={(val) => setPacienteActual(val)}
             >
@@ -486,6 +486,8 @@ const styles = StyleSheet.create({
   },
   pestana: {
     flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 8,
     borderRadius: 8,
@@ -527,6 +529,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   inputTexto: {
+    minHeight: 44,
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: '#ccc',
@@ -539,6 +542,8 @@ const styles = StyleSheet.create({
   botonLimpiar: {
     marginTop: 8,
     alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
   },
   textoBotonLimpiar: {
     color: '#0050b3',
@@ -551,6 +556,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   botonAccionModulo: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 6,
     paddingHorizontal: 12,
     backgroundColor: '#f0f5ff',

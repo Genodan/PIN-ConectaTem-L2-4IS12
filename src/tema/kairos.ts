@@ -36,6 +36,7 @@ export const fuentes = {
 // Estilos de texto con nombre en Figma («Desktop/…», «Body semibold»)
 export const textos: Record<string, TextStyle> = {
   titulo: { fontFamily: fuentes.titulo, fontSize: 48, lineHeight: 58, color: colores.texto }, // Desktop/Title
+  tituloMovil: { fontFamily: fuentes.titulo, fontSize: 34, lineHeight: 42, color: colores.texto }, // Mobile/Title (UT 1797)
   tituloSeccion: { fontFamily: fuentes.bold, fontSize: 24, color: colores.texto }, // Desktop/Section Tittle
   numero: { fontFamily: fuentes.semibold, fontSize: 36 }, // Desktop/Numbers
   cuerpoGrande: { fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }, // Desktop/Big Bold Body

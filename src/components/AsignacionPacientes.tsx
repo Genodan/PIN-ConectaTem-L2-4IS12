@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Button, Alert, StyleSheet } from 'react-native';
+import { View, Text, Alert, StyleSheet } from 'react-native';
+import { BotonTactil } from './BotonTactil';
 import { Picker } from '@react-native-picker/picker';
 import { obtenerPacientesParaAsignar, vincularPaciente } from '../services/pacientesService';
 
@@ -64,7 +65,7 @@ export const AsignacionPacientes = ({ terapeutaIdActual }: { terapeutaIdActual: 
               ))}
             </Picker>
           </View>
-          <Button 
+          <BotonTactil 
             title={cargando ? "Asignando..." : "Asignar a mi cartera"} 
             onPress={manejarAsignacion} 
             disabled={cargando}
