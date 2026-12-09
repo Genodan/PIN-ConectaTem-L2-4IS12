@@ -43,8 +43,9 @@ export const obtenerTareasPendientes = async (pacienteId: string) => {
   return data;
 };
 
-// 3. Subir el archivo a Storage y luego actualizar la tarea a 'completada'
-export const enviarPractica = async (tareaId: string, archivoUri: string) => {
+// 3. Subir el archivo a Storage y luego actualizar la tarea a 'completada'.
+// «comentario» (opcional): lo que la familia le cuenta a la terapeuta («La familia nos cuenta»).
+export const enviarPractica = async (tareaId: string, archivoUri: string, comentario?: string) => {
   try {
     // 1. Transformar el archivo local (o de la web) en un formato Blob
     const response = await fetch(archivoUri);
@@ -72,12 +73,15 @@ export const enviarPractica = async (tareaId: string, archivoUri: string) => {
     if (uploadError) throw new Error('Fallo al subir el vídeo: ' + uploadError.message);
 
     // 5. Guardar la RUTA del vídeo (no una URL) en la tabla tareas; la URL firmada se pide al verlo
+    // El comentario solo se incluye si la familia ha escrito algo
+    const textoFamilia = comentario?.trim();
     const { data, error } = await supabase
       .from('tareas')
       .update({ 
         estado: 'completada', 
         video_url: nombreArchivo,
-        fecha_envio: new Date().toISOString()
+        fecha_envio: new Date().toISOString(),
+        ...(textoFamilia ? { comentario_familia: textoFamilia } : {}),
       })
       .eq('id', tareaId)
       .select();

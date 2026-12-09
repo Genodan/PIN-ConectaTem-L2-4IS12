@@ -170,7 +170,7 @@ export default function InicioTerapeuta() {
                   <Text style={textos.cuerpo}>No hay evidencias por revisar.</Text>
                 ) : (
                   evidencias.slice(0, MAXIMO_POR_LISTA).map((e) => (
-                    <TarjetaEvidencia key={e.id} evidencia={e} onPress={() => router.replace('/terapeuta/evidencias')} />
+                    <TarjetaEvidencia key={e.id} evidencia={e} onPress={() => router.replace(`/terapeuta/evidencias?tarea=${e.id}`)} />
                   ))
                 )}
               </View>

@@ -21,7 +21,7 @@ Documento vivo para el equipo: qué funciona, qué es provisional, qué es solo 
 | «Login» simulado (elegir terapeuta) | ✅ | Se mantiene hasta que haya inicio de sesión real |
 | Saludo y fecha | ✅ | |
 | «Hagamos memoria»: sesiones de hoy, evidencias por revisar, pacientes activos | ✅ | |
-| Evidencias por revisar (lista) | 🟡 | Al pulsar una, va a la pestaña Evidencias en general, no a esa práctica |
+| Evidencias por revisar (lista) | ✅ | Al pulsar una, se abre esa práctica en «Evidencias» |
 | Pacientes activos · «Ver ficha →» | ✅ | Abre la ficha de ese niño en Pacientes |
 | Calendario + botón «Hoy» | ✅ | El día elegido decide las «Notas rápidas» |
 | Sesiones de hoy | ✅ | Las sesiones solo se crean por SQL (no hay pantalla para agendarlas) |
@@ -54,7 +54,27 @@ Documento vivo para el equipo: qué funciona, qué es provisional, qué es solo 
 | Funcionalidad | Estado | Notas |
 |---|---|---|
 | Pestaña Prácticas (crear práctica, gestionar módulos) | 🟡 | Pantallas de antes, hasta hacer «ENCARGAR PRÁCTICA» |
-| Pestaña Evidencias (revisar y dar feedback) | 🟡 | Pantalla de antes, hasta hacer «CORREGIR PRÁCTICAS» |
+
+## Terapeuta · Evidencias («CORREGIR PRÁCTICAS»)
+
+| Funcionalidad | Estado | Notas |
+|---|---|---|
+| Bandeja «Por revisar · N» / «Revisadas · N» | ✅ | La más reciente primero. Punto naranja en las que aún no se han abierto (se apaga al abrirlas) |
+| Tarjeta: módulo · niño, «Tarea #N · título», hora e inicio de las instrucciones | ✅ | **Tarea #N**: orden de la práctica entre todas las del niño (también las pendientes), de la más antigua a la más nueva |
+| Título de la práctica | 🟡 | Columna `tareas.titulo` (opcional). Si está vacía se muestra el nombre del módulo. Falta el campo para escribirlo al crear la práctica (lo añade Javier en «Asignar nueva práctica») |
+| Buscador | ✅ | Por identificador del niño (con o sin «#»), nombre, título o módulo |
+| Filtros «Activos» y «Todos» | 🎨 | Igual que en Pacientes |
+| Panel: título, estado, «Paciente #… · Tarea #… · Enviada por la familia …» | ✅ | |
+| Vídeo de la práctica | ✅ | Dentro del panel, con los controles del navegador (URL firmada de 1 hora) |
+| Pestaña «Overview» | ✅ | Instrucciones y módulo, en solo lectura |
+| «La familia nos cuenta» | ✅ | Columna `tareas.comentario_familia`. La familia lo escribe (opcional) al enviar la práctica: «Cuéntale a tu terapeuta cómo ha ido» |
+| «Feedback para la familia» escrito | ✅ | Se guarda como resumen escrito: es lo que ve la familia |
+| Micrófono → transcripción y resumen con IA (UT 1122) | ✅ | Al parar de grabar, la transcripción sustituye el texto del campo y se abre el asistente |
+| Asistente de IA: corregir, aprobar (✓) o descartar (✕) el resumen (UT 1353) | ✅ | Desplegable con la flecha. Aprobado: la familia ve el texto y el resumen. Descartado o sin decidir: solo el texto |
+| «Enviar feedback y marcar revisada» | ✅ | Siempre se notifica a la familia (se quitó la casilla «Notificar a la familia al enviar») |
+| Prácticas revisadas | ✅ | Solo lectura: lo que contó la familia, el feedback enviado y su resumen |
+| Pestaña «Comentarios» | 🎨 | Se ve pero no se puede abrir. Se deja para más adelante |
+| Bandeja antigua (`RevisionTareas`, `DarFeedback`) | 💤 | Ya no sale en la interfaz; se conserva porque sus pruebas cubren las UT 1099, 1122 y 1353 |
 
 ---
 

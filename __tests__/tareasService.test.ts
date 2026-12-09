@@ -100,6 +100,19 @@ describe('Servicio de Tareas - Enviar la práctica', () => {
     expect(resultado.estado).toBe('completada');
   });
 
+  it('guarda lo que cuenta la familia en «comentario_familia» solo si ha escrito algo', async () => {
+    simularVideo('video/mp4');
+    simularActualizacion({ data: [{ id: 'tarea-1', estado: 'completada' }], error: null });
+
+    await enviarPractica('tarea-1', 'file:///videos/clip.mp4', '  Le ha costado al principio  ');
+    expect(mockUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ estado: 'completada', comentario_familia: 'Le ha costado al principio' }),
+    );
+
+    await enviarPractica('tarea-1', 'file:///videos/clip.mp4', '   ');
+    expect(mockUpdate.mock.calls[1][0]).not.toHaveProperty('comentario_familia');
+  });
+
   it('si el archivo no indica su tipo, se sube como mp4', async () => {
     const blob = simularVideo('');
     simularActualizacion({ data: [{ id: 'tarea-1', estado: 'completada' }], error: null });

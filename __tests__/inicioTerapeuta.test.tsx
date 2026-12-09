@@ -31,8 +31,8 @@ jest.mock('../src/sesion/SesionTerapeuta', () => ({
 jest.mock('../src/services/inicioTerapeutaService', () => ({
   ...jest.requireActual('../src/services/inicioTerapeutaService'),
   obtenerEvidenciasPorRevisar: jest.fn(async () => [
-    { id: 'e1', modulo: 'El Espejo', nino: 'Niño 1', fechaEnvio: new Date().toISOString() },
-    { id: 'e2', modulo: 'Juego de bloques', nino: 'Niño 2', fechaEnvio: null },
+    { id: 'e1', modulo: 'El Espejo', titulo: 'El Espejo', nino: 'Niño 1', fechaEnvio: new Date().toISOString() },
+    { id: 'e2', modulo: 'Juego de bloques', titulo: 'Juego de bloques', nino: 'Niño 2', fechaEnvio: null },
   ]),
   obtenerPacientesConProgreso: jest.fn(async () => [
     { id: 'p1', nombreNino: 'Niño 1', completadas: 3, total: 6 },
@@ -97,7 +97,7 @@ describe('Nueva interfaz · Inicio de la terapeuta', () => {
     expect(screen.getByLabelText('3 Pacientes activos')).toBeOnTheScreen();
   });
 
-  it('lista las evidencias por revisar con el niño y el módulo, y al pulsar una va a «Evidencias»', async () => {
+  it('lista las evidencias por revisar con el niño y el módulo, y al pulsar una la abre en «Evidencias»', async () => {
     await abrir();
 
     const tarjetas = screen.getAllByTestId('tarjeta-evidencia');
@@ -107,7 +107,7 @@ describe('Nueva interfaz · Inicio de la terapeuta', () => {
     expect(within(tarjetas[0]).getByText(/^Hoy, \d\d:\d\d$/)).toBeOnTheScreen();
 
     await fireEvent.press(tarjetas[0]);
-    expect(mockReplace).toHaveBeenCalledWith('/terapeuta/evidencias');
+    expect(mockReplace).toHaveBeenCalledWith('/terapeuta/evidencias?tarea=e1');
   });
 
   it('lista los pacientes activos con su progreso y «Ver ficha» abre la ficha de ese niño en «Pacientes»', async () => {

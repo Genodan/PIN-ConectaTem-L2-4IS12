@@ -141,16 +141,7 @@ export const FichaPaciente = ({
             <Text style={estilos.datoGris}>{`#${datos.identificador}`}</Text>
           </View>
           {onVerMensajes && !soloLectura ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={mensajesSinLeer > 0 ? `Mensajes con la familia, ${mensajesSinLeer} nuevos` : 'Mensajes con la familia'}
-              testID="boton-mensajes-paciente"
-              style={[estilos.botonMensajes, mensajesSinLeer > 0 && estilos.botonMensajesNuevos]}
-              onPress={onVerMensajes}
-            >
-              <Text style={textos.cuerpoSemibold}>Mensajes</Text>
-              <MensajesNuevos cantidad={mensajesSinLeer} testID="mensajes-ficha" />
-            </Pressable>
+            <BotonMensajes sinLeer={mensajesSinLeer} onPress={onVerMensajes} />
           ) : null}
         </View>
 
@@ -422,6 +413,31 @@ const ESTILO_ESTADO: Record<EstadoHistorial, object> = {
   Completada: { color: colores.verdeOscuro },
 };
 
+// Botón «Mensajes»: borde verde, o naranja si hay mensajes sin leer.
+// Al pasar el ratón por encima (web) se invierten los colores: fondo del color del borde y texto blanco.
+const BotonMensajes = ({ sinLeer, onPress }: { sinLeer: number; onPress: () => void }) => {
+  const [encima, setEncima] = useState(false);
+  const hayNuevos = sinLeer > 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={hayNuevos ? `Mensajes con la familia, ${sinLeer} nuevos` : 'Mensajes con la familia'}
+      testID="boton-mensajes-paciente"
+      onHoverIn={() => setEncima(true)}
+      onHoverOut={() => setEncima(false)}
+      style={[
+        estilos.botonMensajes,
+        hayNuevos && estilos.botonMensajesNuevos,
+        encima && { backgroundColor: hayNuevos ? colores.naranja : colores.verde },
+      ]}
+      onPress={onPress}
+    >
+      <Text style={[textos.cuerpoSemibold, encima && estilos.textoBlanco]}>Mensajes</Text>
+      <MensajesNuevos cantidad={sinLeer} testID="mensajes-ficha" invertido={encima} />
+    </Pressable>
+  );
+};
+
 // Campo de solo lectura con icono (estilo «Entrada» de Figma); si no hay dato, el texto va en gris
 const Entrada = ({ icono, tamIcono = 20, valor, vacio }: { icono?: ImageSource; tamIcono?: number; valor: string | null; vacio: string }) => (
   <View style={[estilos.entrada, estilos.flex]}>
@@ -501,6 +517,7 @@ const estilos = StyleSheet.create({
     borderColor: colores.verde,
     backgroundColor: colores.blanco,
   },
+  textoBlanco: { color: colores.blanco },
   botonMensajesNuevos: { borderColor: colores.naranja, borderWidth: 2 },
   datoGris: { fontFamily: fuentes.bold, fontSize: 20, color: colores.gris },
   contacto: { gap: 12 },

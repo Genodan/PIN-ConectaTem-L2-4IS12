@@ -35,7 +35,7 @@ import { MarcaInsignias, RachaFamilia } from '../../components/RachaFamilia';
 import { calcularRacha, insigniasPorPractica } from '../../services/rachaService';
 import { PantallaFamilia } from '../../components/kairos/PantallaFamilia';
 import { DetallePractica, TonoEstado } from '../../components/kairos/DetallePractica';
-import { BotonPrincipal, BotonSecundario } from '../../components/kairos/Comunes';
+import { BotonPrincipal, BotonSecundario, CampoTexto } from '../../components/kairos/Comunes';
 import { colores, textos } from '../../tema/kairos';
 import { useSesionFamiliaOpcional } from '../../sesion/SesionFamilia';
 
@@ -86,6 +86,8 @@ export default function MisTareasFamilia() {
     tipo?: 'archivo' | 'grabacion';
   } | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // Lo que la familia le cuenta a la terapeuta al enviar (opcional): lo ve en «La familia nos cuenta»
+  const [comentarioFamilia, setComentarioFamilia] = useState('');
   const [grabandoNativo, setGrabandoNativo] = useState(false);
 
   // Estados para grabación y modal de notificación
@@ -178,6 +180,7 @@ export default function MisTareasFamilia() {
       setTareas(datos || []);
       if (!conservarAbierta) setTareaSeleccionada(null);
       setArchivoSeleccionado(null);
+      setComentarioFamilia('');
     } catch (error: any) {
       mostrarAlerta('Error', error.message);
     }
@@ -393,7 +396,7 @@ export default function MisTareasFamilia() {
     setEnviando(true);
     try {
       // IMPORTANTE: Le pasamos la URI real para que el servicio pueda extraer el archivo físico
-      await enviarPractica(tareaId, archivoSeleccionado.uri);
+      await enviarPractica(tareaId, archivoSeleccionado.uri, comentarioFamilia);
       mostrarAlerta('¡Éxito!', `"${archivoSeleccionado.name}" enviado correctamente.`);
       await cargarTareas({ conservarAbierta: true });
     } catch (error: any) {
@@ -417,11 +420,13 @@ export default function MisTareasFamilia() {
   const abrirPractica = (id: string) => {
     setTareaSeleccionada(id);
     setArchivoSeleccionado(null);
+    setComentarioFamilia('');
   };
 
   const volverALaLista = () => {
     setTareaSeleccionada(null);
     setArchivoSeleccionado(null);
+    setComentarioFamilia('');
   };
 
   // Tarjeta de una práctica en la lista (módulo, fecha y estado). Al pulsarla se abre la práctica entera.
@@ -566,6 +571,18 @@ export default function MisTareasFamilia() {
               ) : (
                 <Text style={textos.micro}>Sin vídeo adjunto todavía</Text>
               )}
+
+              <CampoTexto
+                etiqueta="Cuéntale a tu terapeuta cómo ha ido (opcional)"
+                testID="comentario-familia"
+                placeholder="Por ejemplo: qué le ha costado, qué le ha gustado…"
+                multiline
+                maxLength={1000}
+                value={comentarioFamilia}
+                onChangeText={setComentarioFamilia}
+                editable={!enviando}
+                style={styles.campoComentario}
+              />
 
               <BotonPrincipal
                 testID="boton-enviar-evidencia"
@@ -843,6 +860,7 @@ export default function MisTareasFamilia() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  campoComentario: { minHeight: 96, textAlignVertical: 'top' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 200 },
   loginContainer: {
     padding: 15,

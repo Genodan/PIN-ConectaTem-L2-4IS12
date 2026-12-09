@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { colores } from '../src/tema/kairos';
 import PacientesTerapeuta from '../src/app/terapeuta/pacientes';
 
 // UT 1139 · Mensajes con la familia dentro de la ficha del paciente (terapeuta), con sus indicadores de «mensajes nuevos».
@@ -122,6 +123,23 @@ describe('UT 1139 · Mensajes dentro de la ficha del paciente', () => {
     expect(screen.queryByTestId('mensajes-listado-punto')).toBeNull();
     expect(screen.queryByTestId('mensajes-ficha-punto')).toBeNull();
     expect(screen.getByTestId('boton-mensajes-paciente')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['sin mensajes nuevos, en verde', {}, colores.verde],
+    ['con mensajes nuevos, en naranja', { p1: 2 }, colores.naranja],
+  ])('al pasar el ratón por «Mensajes» se invierten los colores: %s', async (_caso, sinLeer, color) => {
+    mockSinLeer = sinLeer as typeof mockSinLeer;
+    await abrirPacientes();
+    const boton = () => screen.getByTestId('boton-mensajes-paciente');
+    expect(boton()).toHaveStyle({ borderColor: color, backgroundColor: colores.blanco });
+
+    await fireEvent(boton(), 'hoverIn');
+    expect(boton()).toHaveStyle({ borderColor: color, backgroundColor: color });
+    expect(within(boton()).getByText('Mensajes')).toHaveStyle({ color: colores.blanco });
+
+    await fireEvent(boton(), 'hoverOut');
+    expect(boton()).toHaveStyle({ backgroundColor: colores.blanco });
   });
 
   it('abrir la ficha no marca los mensajes como leídos: solo se leen al abrir «Mensajes»', async () => {

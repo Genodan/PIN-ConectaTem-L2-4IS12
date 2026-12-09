@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { Image, ImageSource } from 'expo-image';
 import { colores, fuentes, textos } from '../../tema/kairos';
 
 // Piezas comunes de la nueva interfaz (KAIRÓS)
@@ -133,15 +134,52 @@ export const BotonSecundario = ({
 };
 
 // ---- Punto y contador de mensajes nuevos (UT 1139): no se dibuja nada si no hay ninguno ----
-export const MensajesNuevos = ({ cantidad, testID }: { cantidad: number; testID: string }) =>
+// «invertido»: en blanco, para cuando va sobre un fondo de color
+export const MensajesNuevos = ({ cantidad, testID, invertido }: { cantidad: number; testID: string; invertido?: boolean }) =>
   cantidad > 0 ? (
     <View style={estilos.mensajesNuevos}>
-      <View testID={`${testID}-punto`} style={estilos.puntoNuevo} />
-      <Text testID={`${testID}-contador`} style={textos.cuerpoSemibold}>
+      <View testID={`${testID}-punto`} style={[estilos.puntoNuevo, invertido && estilos.puntoInvertido]} />
+      <Text testID={`${testID}-contador`} style={[textos.cuerpoSemibold, invertido && estilos.textoInvertido]}>
         {cantidad}
       </Text>
     </View>
   ) : null;
+
+// ---- Buscador y filtros de las listas («Pacientes», «Evidencias») ----
+// Los filtros «Activos» y «Todos» de momento solo son de adorno (no filtran).
+export const BarraFiltros = ({
+  busqueda,
+  onBuscar,
+  placeholder = 'Buscar por nombre o identificador…',
+}: {
+  busqueda: string;
+  onBuscar: (texto: string) => void;
+  placeholder?: string;
+}) => (
+  <View style={estilos.filtros}>
+    <View style={[estilos.filtro, estilos.buscador]}>
+      <Image source={require('../../../assets/kairos/almohadilla.svg')} style={estilos.icono20} contentFit="contain" />
+      <TextInput
+        style={[textos.cuerpo, estilos.flex, estilos.campoBusqueda]}
+        placeholder={placeholder}
+        placeholderTextColor={colores.grisOscuro}
+        accessibilityLabel={placeholder.replace(/…$/, '')}
+        value={busqueda}
+        onChangeText={onBuscar}
+        autoCapitalize="none"
+      />
+    </View>
+    <FiltroAdorno icono={require('../../../assets/kairos/luna.svg')} texto="Activos  ▾" />
+    <FiltroAdorno icono={require('../../../assets/kairos/filtro.svg')} texto="Todos  ▾" />
+  </View>
+);
+
+const FiltroAdorno = ({ icono, texto }: { icono: ImageSource; texto: string }) => (
+  <View style={[estilos.filtro, estilos.flex]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Image source={icono} style={estilos.icono24} contentFit="contain" />
+    <Text style={textos.cuerpo}>{texto}</Text>
+  </View>
+);
 
 // ---- Aviso de resultado (ok / error) ----
 export const Aviso = ({ tipo, texto }: { tipo: 'ok' | 'error'; texto: string }) => (
@@ -188,5 +226,23 @@ const estilos = StyleSheet.create({
   desactivado: { opacity: 0.4 },
   mensajesNuevos: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   puntoNuevo: { width: 10, height: 10, borderRadius: 5, backgroundColor: colores.naranja },
+  puntoInvertido: { backgroundColor: colores.blanco },
+  textoInvertido: { color: colores.blanco },
   textoError: { color: colores.naranja },
+  filtros: { flexDirection: 'row', gap: 24 },
+  filtro: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colores.gris,
+    backgroundColor: colores.blanco,
+  },
+  buscador: { width: 538, maxWidth: '40%' },
+  campoBusqueda: { paddingVertical: 14 },
+  icono20: { width: 20, height: 20 },
+  icono24: { width: 24, height: 24 },
 });

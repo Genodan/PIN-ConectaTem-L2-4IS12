@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Image, ImageSource } from 'expo-image';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { PantallaTerapeuta } from '../../components/kairos/PantallaTerapeuta';
 import { BotonInvitarPaciente, PestanaListado, PestanasPacientes, TarjetaPacienteListado } from '../../components/kairos/ListadoPacientes';
 import { FichaPaciente } from '../../components/kairos/FichaPaciente';
 import { EditarPaciente, InvitarPaciente, MensajesDelPaciente, NotasDelPaciente } from '../../components/kairos/VentanasPaciente';
+import { BarraFiltros } from '../../components/kairos/Comunes';
 import { useMensajesNoLeidos } from '../../hooks/useMensajesNoLeidos';
 import { useSesionTerapeuta } from '../../sesion/SesionTerapeuta';
 import {
@@ -187,23 +187,7 @@ export default function PacientesTerapeuta() {
           <Text style={textos.titulo}>Pacientes</Text>
           <Text style={[textos.cuerpo, estilos.subtitulo]}>Consulta el progreso y prepara el siguiente paso de cada niño.</Text>
         </View>
-        <View style={estilos.filtros}>
-          <View style={[estilos.filtro, estilos.buscador]}>
-            <Image source={require('../../../assets/kairos/almohadilla.svg')} style={estilos.icono20} contentFit="contain" />
-            <TextInput
-              style={[textos.cuerpo, estilos.flex, estilos.campoBusqueda]}
-              placeholder="Buscar por nombre o identificador…"
-              placeholderTextColor={colores.grisOscuro}
-              accessibilityLabel="Buscar por nombre o identificador"
-              value={busqueda}
-              onChangeText={setBusqueda}
-              autoCapitalize="none"
-            />
-          </View>
-          {/* De momento solo de adorno */}
-          <FiltroAdorno icono={require('../../../assets/kairos/luna.svg')} texto="Activos  ▾" />
-          <FiltroAdorno icono={require('../../../assets/kairos/filtro.svg')} texto="Todos  ▾" />
-        </View>
+        <BarraFiltros busqueda={busqueda} onBuscar={setBusqueda} />
       </View>
 
       {!terapeutaActual ? (
@@ -361,34 +345,11 @@ export default function PacientesTerapeuta() {
   );
 }
 
-const FiltroAdorno = ({ icono, texto }: { icono: ImageSource; texto: string }) => (
-  <View style={[estilos.filtro, estilos.flex]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Image source={icono} style={estilos.icono24} contentFit="contain" />
-    <Text style={textos.cuerpo}>{texto}</Text>
-  </View>
-);
-
 const estilos = StyleSheet.create({
   flex: { flex: 1 },
   cabecera: { gap: 24, marginBottom: 40 },
   introduccion: { flexDirection: 'row', alignItems: 'flex-end', gap: 40, flexWrap: 'wrap' },
   subtitulo: { paddingBottom: 10 },
-  filtros: { flexDirection: 'row', gap: 24 },
-  filtro: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    minHeight: 52,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colores.gris,
-    backgroundColor: colores.blanco,
-  },
-  buscador: { width: 538, maxWidth: '40%' },
-  campoBusqueda: { paddingVertical: 14 },
-  icono20: { width: 20, height: 20 },
-  icono24: { width: 24, height: 24 },
   columnas: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
   listado: { width: 437, gap: 24 },
   bloqueListado: { gap: 24 },

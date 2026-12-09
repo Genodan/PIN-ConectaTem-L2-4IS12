@@ -5,6 +5,7 @@ import { supabase } from '../utils/supabase';
 export interface EvidenciaPorRevisar {
   id: string;
   modulo: string;
+  titulo: string; // el que le puso la terapeuta o, si no tiene, el nombre del módulo
   nino: string;
   fechaEnvio: string | null;
 }
@@ -25,20 +26,24 @@ const ESTADOS_HECHOS = ['completada', 'evaluada'];
 export const obtenerEvidenciasPorRevisar = async (terapeutaId: string): Promise<EvidenciaPorRevisar[]> => {
   const { data, error } = await supabase
     .from('tareas')
-    .select('id, fecha_envio, pacientes ( nombre_nino ), modulos ( titulo )')
+    .select('id, fecha_envio, titulo, pacientes ( nombre_nino ), modulos ( titulo )')
     .eq('terapeuta_id', terapeutaId)
     .eq('estado', 'completada')
     .order('fecha_envio', { ascending: false });
 
   if (error) throw new Error('No se pudieron cargar las evidencias: ' + error.message);
 
-  type Fila = { id: string; fecha_envio: string | null; pacientes: Relacion<{ nombre_nino: string }>; modulos: Relacion<{ titulo: string }> };
-  return ((data ?? []) as Fila[]).map((f) => ({
-    id: f.id,
-    fechaEnvio: f.fecha_envio,
-    nino: unoSolo(f.pacientes)?.nombre_nino ?? 'Paciente',
-    modulo: unoSolo(f.modulos)?.titulo ?? 'Práctica',
-  }));
+  type Fila = { id: string; fecha_envio: string | null; titulo: string | null; pacientes: Relacion<{ nombre_nino: string }>; modulos: Relacion<{ titulo: string }> };
+  return ((data ?? []) as Fila[]).map((f) => {
+    const modulo = unoSolo(f.modulos)?.titulo ?? 'Práctica';
+    return {
+      id: f.id,
+      fechaEnvio: f.fecha_envio,
+      nino: unoSolo(f.pacientes)?.nombre_nino ?? 'Paciente',
+      modulo,
+      titulo: f.titulo?.trim() || modulo,
+    };
+  });
 };
 
 // Pacientes de la terapeuta con cuántas de sus prácticas ya están hechas

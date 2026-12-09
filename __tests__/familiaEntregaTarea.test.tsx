@@ -159,7 +159,7 @@ describe('Entrega de Tarea - Grabar y Enviar Vídeo', () => {
 
     await waitFor(() => {
       // Se envía la URI completa del vídeo (no solo su nombre): el servicio la necesita para leer el archivo
-      expect(enviarPractica).toHaveBeenCalledWith('tarea-101', 'file:///videos/tarea_grabada.mp4');
+      expect(enviarPractica).toHaveBeenCalledWith('tarea-101', 'file:///videos/tarea_grabada.mp4', '');
     });
   });
 

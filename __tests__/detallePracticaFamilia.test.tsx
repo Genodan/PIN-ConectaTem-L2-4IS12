@@ -136,10 +136,14 @@ describe('UT 1764 · Pantalla de una práctica', () => {
     await fireEvent.press(screen.getByText('📁 Seleccionar archivo/vídeo'));
     expect(await screen.findByText('prueba.mp4')).toBeOnTheScreen();
     expect(screen.getByTestId('boton-enviar-evidencia')).toBeEnabled();
+    // Lo que la familia le cuenta a la terapeuta (opcional) viaja con el vídeo
+    await fireEvent.changeText(screen.getByTestId('comentario-familia'), 'Hoy le ha costado al principio');
 
     await fireEvent.press(screen.getByText('Enviar evidencia'));
 
-    await waitFor(() => expect(enviarPractica).toHaveBeenCalledWith('pend', 'file:///videos/prueba.mp4'));
+    await waitFor(() =>
+      expect(enviarPractica).toHaveBeenCalledWith('pend', 'file:///videos/prueba.mp4', 'Hoy le ha costado al principio'),
+    );
     expect(await screen.findByText(/Práctica enviada/)).toBeOnTheScreen();
     expect(screen.getByTestId('detalle-practica')).toBeOnTheScreen();
     expect(screen.queryByText('Enviar evidencia')).toBeNull();

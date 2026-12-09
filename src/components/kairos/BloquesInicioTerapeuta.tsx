@@ -112,8 +112,8 @@ export const TarjetaEvidencia = ({ evidencia, onPress, hoy }: { evidencia: Evide
           </Text>
           <Text style={textos.cuerpo}>{horaRelativa(evidencia.fechaEnvio, hoy)}</Text>
         </View>
-        {/* Las prácticas aún no tienen título propio («Tarea #3 · Cuento 5 cosas» en Figma): se muestra el módulo */}
-        <Text style={textos.cuerpoGrande}>{evidencia.modulo}</Text>
+        {/* Título que le puso la terapeuta o, si no tiene, el nombre del módulo */}
+        <Text style={textos.cuerpoGrande}>{evidencia.titulo}</Text>
       </View>
     </Pressable>
   );

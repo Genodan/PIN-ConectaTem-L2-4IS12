@@ -102,6 +102,8 @@ describe('Servicio Dar feedback (UT 1099) - enviar la nota de voz', () => {
         fecha_evaluacion: expect.any(String),
         enviado_en: expect.any(String),
         transcripcion: null,
+        resumen_escrito: null,
+        resumen_aprobado: null,
         resumen_estructurado: null,
         insignia: null,
       },
@@ -161,7 +163,7 @@ describe('Servicio Dar feedback (UT 1099) - feedback escrito', () => {
     jest.clearAllMocks();
   });
 
-  it('guarda el texto en «transcripcion», sin audio, y pasa la práctica a «evaluada»', async () => {
+  it('guarda el texto en «resumen_escrito» (lo que ve la familia), sin audio, y pasa la práctica a «evaluada»', async () => {
     const s = simular();
 
     await enviarFeedback(PRACTICA.id, { texto: '  Muy bien, Marta. Espera un poco más antes de darle el pompero.  ' });
@@ -172,7 +174,9 @@ describe('Servicio Dar feedback (UT 1099) - feedback escrito', () => {
       expect.objectContaining({
         tarea_id: PRACTICA.id,
         audio_url: null,
-        transcripcion: 'Muy bien, Marta. Espera un poco más antes de darle el pompero.',
+        transcripcion: null,
+        resumen_escrito: 'Muy bien, Marta. Espera un poco más antes de darle el pompero.',
+        resumen_aprobado: false,
       }),
       { onConflict: 'tarea_id' },
     );

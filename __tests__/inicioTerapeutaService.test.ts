@@ -21,7 +21,10 @@ beforeEach(() => {
 describe('Inicio de la terapeuta · datos', () => {
   it('evidencias por revisar: prácticas «Enviadas» de la terapeuta, la más reciente primero', async () => {
     const order = jest.fn().mockResolvedValue({
-      data: [{ id: 't1', fecha_envio: '2026-11-27T10:00:00Z', pacientes: { nombre_nino: 'Niño 1' }, modulos: [{ titulo: 'El Espejo' }] }],
+      data: [
+        { id: 't1', fecha_envio: '2026-11-27T10:00:00Z', titulo: null, pacientes: { nombre_nino: 'Niño 1' }, modulos: [{ titulo: 'El Espejo' }] },
+        { id: 't2', fecha_envio: '2026-11-26T10:00:00Z', titulo: 'Imito gestos', pacientes: { nombre_nino: 'Niño 2' }, modulos: { titulo: 'El Espejo' } },
+      ],
       error: null,
     });
     const eqEstado = jest.fn().mockReturnValue({ order });
@@ -33,7 +36,11 @@ describe('Inicio de la terapeuta · datos', () => {
     expect(eqTerapeuta).toHaveBeenCalledWith('terapeuta_id', 'terapeuta-1');
     expect(eqEstado).toHaveBeenCalledWith('estado', 'completada');
     expect(order).toHaveBeenCalledWith('fecha_envio', { ascending: false });
-    expect(resultado).toEqual([{ id: 't1', fechaEnvio: '2026-11-27T10:00:00Z', nino: 'Niño 1', modulo: 'El Espejo' }]);
+    // Sin título propio se muestra el nombre del módulo
+    expect(resultado).toEqual([
+      { id: 't1', fechaEnvio: '2026-11-27T10:00:00Z', nino: 'Niño 1', modulo: 'El Espejo', titulo: 'El Espejo' },
+      { id: 't2', fechaEnvio: '2026-11-26T10:00:00Z', nino: 'Niño 2', modulo: 'El Espejo', titulo: 'Imito gestos' },
+    ]);
   });
 
   it('pacientes con progreso: cuenta como hechas las prácticas enviadas o con feedback', async () => {

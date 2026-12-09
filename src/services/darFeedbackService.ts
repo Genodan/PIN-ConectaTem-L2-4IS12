@@ -123,8 +123,9 @@ export const enviarFeedback = async (
   const ruta = 'uriAudio' in contenido ? await subirAudio(practicaId, contenido.uriAudio) : null;
 
   // 2. Fila de feedback. Una práctica tiene como máximo un feedback (tarea_id es único).
-  // El texto escrito va en «transcripcion», que es lo que la familia ve como comentario escrito (UT 1352).
-  // En una nota de voz la transcripción, el resumen y la insignia quedan vacíos: son del Sprint 2 (IA).
+  // El texto escrito va en «resumen_escrito»: desde UT 1353 la familia solo ve el texto que la terapeuta
+  // ha revisado (resumen aprobado o resumen escrito). En «transcripcion» se quedaba oculto.
+  // En una nota de voz sin IA la transcripción, el resumen y la insignia quedan vacíos.
   const ahora = new Date().toISOString();
   const { data: filas, error: errorFila } = await supabase
     .from('feedbacks')
@@ -137,7 +138,9 @@ export const enviarFeedback = async (
         audio_url: ruta,
         fecha_evaluacion: ahora,
         enviado_en: ahora,
-        transcripcion: texto,
+        transcripcion: null,
+        resumen_escrito: texto,
+        resumen_aprobado: texto ? false : null,
         resumen_estructurado: null,
         insignia: null,
       },

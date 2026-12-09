@@ -5,7 +5,7 @@ test('desde el inicio se entra al panel de la familia', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('ConecTEM', { exact: true }).first()).toBeVisible();
   await page.getByText('Entrar como familia').click();
-  await expect(page.getByText('Panel principal de la familia')).toBeVisible();
+  await expect(page.getByText('Hola, familia')).toBeVisible();
 });
 
 test('desde el inicio se entra al panel de la terapeuta', async ({ page }) => {
