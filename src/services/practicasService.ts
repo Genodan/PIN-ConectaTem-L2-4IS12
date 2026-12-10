@@ -29,6 +29,8 @@ export interface NuevaPractica {
   instrucciones?: string | null;
   // Audio ya generado de esas mismas instrucciones (al repetir una práctica se reutiliza)
   instruccionesAudio?: string | null;
+  // Fecha límite opcional (AAAA-MM-DD) para realizar la práctica
+  fechaLimite?: string | null;
 }
 
 // Los módulos son el catálogo de prácticas: título, objetivo y vídeo guía.
@@ -61,9 +63,17 @@ export const obtenerPacientesDeTerapeuta = async (terapeutaId: string): Promise<
 };
 
 // Crea una práctica: asigna un módulo a un paciente, en estado pendiente
-export const crearPractica = async ({ terapeutaId, pacienteId, moduloId, instrucciones, instruccionesAudio }: NuevaPractica) => {
+export const crearPractica = async ({
+  terapeutaId,
+  pacienteId,
+  moduloId,
+  instrucciones,
+  instruccionesAudio,
+  fechaLimite,
+}: NuevaPractica) => {
   // Las instrucciones se guardan tal cual las escribe la terapeuta (sin espacios sobrantes); si están vacías, no se guardan
   const textoInstrucciones = instrucciones?.trim();
+  const fechaLimiteLimpia = fechaLimite?.trim();
   const { data, error } = await supabase
     .from('tareas')
     .insert({
@@ -74,6 +84,7 @@ export const crearPractica = async ({ terapeutaId, pacienteId, moduloId, instruc
       fecha_asignacion: new Date().toISOString(),
       ...(textoInstrucciones ? { instrucciones: textoInstrucciones } : {}),
       ...(textoInstrucciones && instruccionesAudio ? { instrucciones_audio: instruccionesAudio } : {}),
+      ...(fechaLimiteLimpia ? { fecha_limite: fechaLimiteLimpia } : {}),
     })
     .select();
 

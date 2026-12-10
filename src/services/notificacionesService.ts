@@ -1,10 +1,11 @@
 import { supabase } from '../utils/supabase';
 import { esFeedbackNuevo, esTareaNueva } from './panelFamiliaService';
+import { esUltimoDiaDePlazo, formatearFechaLimite } from './plazoTareaService';
 
 // UT 1139 · Lista de notificaciones de la campana. No se guarda nada: es lo que sigue sin leer o sin ver
-// (mensajes con `leido` en false, tareas y feedbacks sin abrir, entregas sin abrir). Al revisarlo desaparece.
+// (mensajes con `leido` en false, tareas y feedbacks sin abrir, entregas sin abrir y avisos de último día de plazo).
 
-export type TipoNotificacion = 'mensaje' | 'tarea' | 'feedback' | 'entrega';
+export type TipoNotificacion = 'mensaje' | 'tarea' | 'feedback' | 'entrega' | 'recordatorio';
 
 export interface Notificacion {
   id: string;
@@ -53,8 +54,11 @@ const agruparMensajes = (filas: FilaMensaje[], clave: 'terapeuta_id' | 'paciente
   return grupos;
 };
 
-// ---- Familia: mensajes de la terapeuta, tareas nuevas y feedbacks nuevos ----
-export const obtenerNotificacionesDeLaFamilia = async (pacienteId: string): Promise<Notificacion[]> => {
+// ---- Familia: mensajes de la terapeuta, tareas nuevas, feedbacks nuevos y recordatorios de último día ----
+export const obtenerNotificacionesDeLaFamilia = async (
+  pacienteId: string,
+  hoy: Date = new Date(),
+): Promise<Notificacion[]> => {
   const [mensajes, tareas] = await Promise.all([
     supabase
       .from('mensajes')
@@ -64,7 +68,7 @@ export const obtenerNotificacionesDeLaFamilia = async (pacienteId: string): Prom
       .eq('leido', false),
     supabase
       .from('tareas')
-      .select('id, estado, fecha_asignacion, visto_por_familia_en, modulos ( titulo ), feedbacks ( enviado_en, fecha_evaluacion )')
+      .select('id, estado, fecha_asignacion, fecha_limite, visto_por_familia_en, modulos ( titulo ), feedbacks ( enviado_en, fecha_evaluacion )')
       .eq('paciente_id', pacienteId),
   ]);
   if (mensajes.error) throw new Error('No se pudieron cargar las notificaciones: ' + mensajes.error.message);
@@ -92,6 +96,7 @@ export const obtenerNotificacionesDeLaFamilia = async (pacienteId: string): Prom
     id: string;
     estado: string;
     fecha_asignacion: string | null;
+    fecha_limite?: string | null;
     visto_por_familia_en: string | null;
     modulos: { titulo: string } | { titulo: string }[] | null;
     feedbacks: { enviado_en: string | null; fecha_evaluacion: string | null } | { enviado_en: string | null; fecha_evaluacion: string | null }[] | null;
@@ -99,9 +104,26 @@ export const obtenerNotificacionesDeLaFamilia = async (pacienteId: string): Prom
   for (const fila of (tareas.data ?? []) as FilaTarea[]) {
     const modulo = unoSolo(fila.modulos)?.titulo ?? 'Práctica';
     const feedback = unoSolo(fila.feedbacks);
-    const practica = { estado: fila.estado, visto_por_familia_en: fila.visto_por_familia_en, feedback };
+    const practica = {
+      estado: fila.estado,
+      visto_por_familia_en: fila.visto_por_familia_en,
+      fecha_limite: fila.fecha_limite,
+      feedback,
+    };
     const destino = { pathname: '/familia/tareas', params: { tareaId: fila.id } };
-    if (esTareaNueva(practica)) {
+    // Recordatorio el último día del plazo (solo si sigue pendiente; si ya se entregó, no salta)
+    if (esUltimoDiaDePlazo(practica, hoy)) {
+      const fechaTexto = formatearFechaLimite(fila.fecha_limite);
+      notificaciones.push({
+        id: `plazo-${fila.id}`,
+        tipo: 'recordatorio',
+        titulo: 'Último día para realizar la tarea',
+        detalle: fechaTexto ? `${modulo} · Vence hoy (${fechaTexto})` : `${modulo} · Vence hoy`,
+        fecha: hoy.toISOString(),
+        destino,
+      });
+    }
+    if (esTareaNueva(practica, hoy)) {
       notificaciones.push({
         id: `tarea-${fila.id}`,
         tipo: 'tarea',

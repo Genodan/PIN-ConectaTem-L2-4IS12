@@ -1,6 +1,7 @@
 import { supabase } from '../utils/supabase';
 import { FeedbackResumen } from './feedbackService';
 import { esTareaNueva, esFeedbackNuevo } from './panelFamiliaService';
+import { esUltimoDiaDePlazo } from './plazoTareaService';
 
 // UT 1139 · Novedades de las prácticas: tareas y feedbacks sin abrir (familia) y entregas sin abrir (terapeuta).
 // Guardan en la propia práctica cuándo la vio cada parte (tareas.visto_por_familia_en / visto_por_terapeuta_en).
@@ -11,22 +12,28 @@ const avisarCambio = () => oyentes.forEach((oyente) => oyente());
 
 interface FilaNovedadFamilia {
   estado: string;
+  fecha_limite?: string | null;
   visto_por_familia_en: string | null;
   feedbacks: Pick<FeedbackResumen, 'enviado_en' | 'fecha_evaluacion'> | Pick<FeedbackResumen, 'enviado_en' | 'fecha_evaluacion'>[] | null;
 }
 
-// Cuántas prácticas del paciente traen algo nuevo: una tarea sin abrir o un feedback enviado sin ver
-export const contarNovedadesDeLaFamilia = async (pacienteId: string): Promise<number> => {
+// Cuántas prácticas del paciente traen algo nuevo: una tarea sin abrir, un feedback sin ver o un aviso de último día
+export const contarNovedadesDeLaFamilia = async (pacienteId: string, hoy: Date = new Date()): Promise<number> => {
   const { data, error } = await supabase
     .from('tareas')
-    .select('estado, visto_por_familia_en, feedbacks ( enviado_en, fecha_evaluacion )')
+    .select('estado, fecha_limite, visto_por_familia_en, feedbacks ( enviado_en, fecha_evaluacion )')
     .eq('paciente_id', pacienteId);
   if (error) throw new Error('Error al contar las novedades: ' + error.message);
 
   return ((data ?? []) as FilaNovedadFamilia[]).filter((fila) => {
     const feedback = Array.isArray(fila.feedbacks) ? (fila.feedbacks[0] ?? null) : fila.feedbacks;
-    const practica = { estado: fila.estado, visto_por_familia_en: fila.visto_por_familia_en, feedback };
-    return esTareaNueva(practica) || esFeedbackNuevo(practica);
+    const practica = {
+      estado: fila.estado,
+      fecha_limite: fila.fecha_limite,
+      visto_por_familia_en: fila.visto_por_familia_en,
+      feedback,
+    };
+    return esTareaNueva(practica, hoy) || esFeedbackNuevo(practica) || esUltimoDiaDePlazo(practica, hoy);
   }).length;
 };
 

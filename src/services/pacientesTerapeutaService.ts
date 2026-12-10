@@ -1,6 +1,7 @@
 import { supabase } from '../utils/supabase';
 import { inicioDelDia } from './calendarioService';
 import { porcentaje } from './inicioTerapeutaService';
+import { estaTareaVencida } from './plazoTareaService';
 
 // Nueva interfaz (KAIRÓS) · Pestaña «Pacientes» de la terapeuta: listado con progreso semanal y ficha del niño.
 
@@ -141,12 +142,13 @@ export interface DatosPaciente {
   necesidadesObjetivos: string | null;
 }
 
-export type EstadoHistorial = 'Pendiente' | 'Por revisar' | 'Completada';
+export type EstadoHistorial = 'Pendiente' | 'Por revisar' | 'Completada' | 'Vencida';
 
 export interface TareaDelHistorial {
   id: string;
   titulo: string; // las prácticas no tienen título propio: se muestra el módulo
   estado: EstadoHistorial;
+  fechaLimite?: string | null;
 }
 
 export interface NotaDelPaciente {
@@ -206,7 +208,7 @@ export const obtenerFichaPaciente = async (pacienteId: string, ahora: Date = new
     supabase.from('pacientes').select(COLUMNAS_PACIENTE).eq('id', pacienteId).single(),
     supabase
       .from('tareas')
-      .select('id, estado, fecha_asignacion, modulos ( titulo )')
+      .select('id, estado, fecha_asignacion, fecha_limite, modulos ( titulo )')
       .eq('paciente_id', pacienteId)
       .order('fecha_asignacion', { ascending: false }),
     supabase
@@ -219,7 +221,7 @@ export const obtenerFichaPaciente = async (pacienteId: string, ahora: Date = new
   if (tareas.error) throw new Error('No se pudo cargar el historial de tareas: ' + tareas.error.message);
   if (sesiones.error) throw new Error('No se pudieron cargar las sesiones: ' + sesiones.error.message);
 
-  type FilaTarea = { id: string; estado: string; modulos: Relacion<{ titulo: string }> };
+  type FilaTarea = { id: string; estado: string; fecha_limite?: string | null; modulos: Relacion<{ titulo: string }> };
   const listaTareas = (tareas.data ?? []) as FilaTarea[];
 
   type FilaSesion = { id: string; empieza_en: string; notas: Relacion<{ id: string; texto: string }> };
@@ -228,12 +230,13 @@ export const obtenerFichaPaciente = async (pacienteId: string, ahora: Date = new
   return {
     datos: aDatos(paciente.data as FilaPaciente),
     completadas: listaTareas.filter((t) => ESTADOS_HECHOS.includes(t.estado)).length,
-    pendientes: listaTareas.filter((t) => t.estado === 'pendientes').length,
+    pendientes: listaTareas.filter((t) => t.estado === 'pendientes' && !estaTareaVencida(t, ahora)).length,
     sesionesAtendidas: listaSesiones.filter((s) => new Date(s.empieza_en).getTime() < ahora.getTime()).length,
     historial: listaTareas.map((t) => ({
       id: t.id,
       titulo: unoSolo(t.modulos)?.titulo ?? 'Práctica',
-      estado: ESTADO_EN_HISTORIAL[t.estado] ?? 'Pendiente',
+      estado: estaTareaVencida(t, ahora) ? 'Vencida' : ESTADO_EN_HISTORIAL[t.estado] ?? 'Pendiente',
+      ...(t.fecha_limite ? { fechaLimite: t.fecha_limite } : {}),
     })),
     notas: listaSesiones.flatMap((s) => variosDe(s.notas).map((n) => ({ id: n.id, fechaSesion: s.empieza_en, texto: n.texto }))),
   };

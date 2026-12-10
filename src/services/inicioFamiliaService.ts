@@ -2,6 +2,7 @@ import { supabase } from '../utils/supabase';
 import { inicioDelDia, aTextoISO } from './calendarioService';
 import { PatronModulo, patronDeModulo } from './inicioTerapeutaService';
 import { ModuloPractica, PracticaFamilia } from './panelFamiliaService';
+import { esUltimoDiaDePlazo, estaTareaVencida, fechaLimiteADate } from './plazoTareaService';
 import { calcularRacha } from './rachaService';
 
 // Nueva interfaz (KAIRÓS) · Lógica y datos del inicio de la familia (Figma: «INICIO - FAMILIA»).
@@ -33,9 +34,11 @@ export interface InfoExtraPaciente {
 export interface ResumenInicioFamilia {
   completadas: number;
   pendientes: number;
+  vencidas: number;
   logros: number;
   destacada: PracticaFamilia | null;
   pendientesOrdenadas: PracticaFamilia[];
+  tareasUltimoDia: PracticaFamilia[];
   tareasRecientes: PracticaFamilia[];
   modulos: ModuloPractica[];
 }
@@ -56,22 +59,54 @@ export const patronDeModuloOAzar = (moduloId: string, titulo: string): PatronMod
 
 export const colorBaseDePatron = (patron: PatronModulo): string => COLOR_POR_PATRON[patron] ?? '#FC6E48';
 
-// Tareas sin hacer (pendientes) ordenadas por orden de llegada (las más antiguas primero).
-// Si una tarea no tiene fecha de asignación, va al final conservando su orden relativo.
-export const pendientesEnOrdenDeLlegada = (practicas: PracticaFamilia[]): PracticaFamilia[] => {
-  const tiempo = (p: PracticaFamilia) => {
+// Tareas sin hacer aún realizables (no vencidas): prioriza las que tienen fecha límite más cercana
+// y, en igualdad o sin fecha límite, las ordena por orden de llegada (las más antiguas primero).
+export const pendientesEnOrdenDeLlegada = (
+  practicas: PracticaFamilia[],
+  hoy: Date = new Date(),
+): PracticaFamilia[] => {
+  const tiempoLimite = (p: PracticaFamilia) => {
+    const d = fechaLimiteADate(p.fecha_limite);
+    return d ? d.getTime() : Infinity;
+  };
+  const tiempoLlegada = (p: PracticaFamilia) => {
     const t = p.fecha_asignacion ? Date.parse(p.fecha_asignacion) : NaN;
     return Number.isNaN(t) ? Infinity : t;
   };
 
   return practicas
-    .filter((p) => p.estado === 'pendientes')
+    .filter((p) => p.estado === 'pendientes' && !estaTareaVencida(p, hoy))
     .sort((a, b) => {
-      const ta = tiempo(a);
-      const tb = tiempo(b);
+      const la = tiempoLimite(a);
+      const lb = tiempoLimite(b);
+      if (la !== lb) return la - lb;
+      const ta = tiempoLlegada(a);
+      const tb = tiempoLlegada(b);
       if (ta === tb) return 0;
       return ta - tb;
     });
+};
+
+// Tareas pendientes cuyo último día para realizarse es hoy (para el aviso/notificación en el panel).
+export const tareasEnUltimoDia = (
+  practicas: PracticaFamilia[],
+  hoy: Date = new Date(),
+): PracticaFamilia[] => practicas.filter((p) => esUltimoDiaDePlazo(p, hoy));
+
+// Días («AAAA-MM-DD») en los que venció alguna tarea sin realizar (punto rojo en el calendario).
+export const diasConTareasVencidas = (
+  practicas: PracticaFamilia[],
+  hoy: Date = new Date(),
+): Map<string, number> => {
+  const mapa = new Map<string, number>();
+  for (const p of practicas) {
+    if (!estaTareaVencida(p, hoy)) continue;
+    const limite = fechaLimiteADate(p.fecha_limite);
+    if (!limite) continue;
+    const clave = aTextoISO(limite);
+    mapa.set(clave, (mapa.get(clave) ?? 0) + 1);
+  }
+  return mapa;
 };
 
 // Módulos únicos de los que el paciente tiene o ha tenido tareas.
@@ -96,9 +131,14 @@ export const contarLogros = (practicas: PracticaFamilia[]): number => {
 };
 
 // Resumen completo que alimenta las tarjetas, el banner, «Mis tareas», «Tu semana» y «Mis módulos».
-export const construirResumenInicioFamilia = (practicas: PracticaFamilia[]): ResumenInicioFamilia => {
+export const construirResumenInicioFamilia = (
+  practicas: PracticaFamilia[],
+  hoy: Date = new Date(),
+): ResumenInicioFamilia => {
   const completadas = practicas.filter((p) => ESTADOS_COMPLETADOS.includes(p.estado)).length;
-  const pendientesOrdenadas = pendientesEnOrdenDeLlegada(practicas);
+  const pendientesOrdenadas = pendientesEnOrdenDeLlegada(practicas, hoy);
+  const vencidas = practicas.filter((p) => estaTareaVencida(p, hoy)).length;
+  const tareasUltimoDia = tareasEnUltimoDia(practicas, hoy);
   const logros = contarLogros(practicas);
   const destacada = pendientesOrdenadas[0] ?? null;
   const modulos = modulosConTareasDelPaciente(practicas);
@@ -115,9 +155,11 @@ export const construirResumenInicioFamilia = (practicas: PracticaFamilia[]): Res
   return {
     completadas,
     pendientes: pendientesOrdenadas.length,
+    vencidas,
     logros,
     destacada,
     pendientesOrdenadas,
+    tareasUltimoDia,
     tareasRecientes,
     modulos,
   };

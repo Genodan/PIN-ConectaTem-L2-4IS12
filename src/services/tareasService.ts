@@ -1,4 +1,5 @@
 import { supabase } from '../utils/supabase';
+import { estaTareaVencida } from './plazoTareaService';
 
 // Bucket privado de los vídeos que graba la familia: solo se ven con una URL firmada que caduca.
 const BUCKET_VIDEOS = 'videos-practicas';
@@ -24,6 +25,7 @@ export const obtenerTareasPendientes = async (pacienteId: string) => {
     .select(`
       id,
       estado,
+      fecha_limite,
       modulo_id,
       modulos (
         id,
@@ -45,8 +47,18 @@ export const obtenerTareasPendientes = async (pacienteId: string) => {
 
 // 3. Subir el archivo a Storage y luego actualizar la tarea a 'completada'.
 // «comentario» (opcional): lo que la familia le cuenta a la terapeuta («La familia nos cuenta»).
-export const enviarPractica = async (tareaId: string, archivoUri: string, comentario?: string) => {
+// «fechaLimite» (opcional): si se indica y ya ha pasado el día límite, bloquea el envío.
+export const enviarPractica = async (
+  tareaId: string,
+  archivoUri: string,
+  comentario?: string,
+  fechaLimite?: string | null,
+) => {
   try {
+    if (fechaLimite && estaTareaVencida({ estado: 'pendientes', fecha_limite: fechaLimite })) {
+      throw new Error('El plazo para realizar esta tarea ha vencido y ya no se puede enviar.');
+    }
+
     // 1. Transformar el archivo local (o de la web) en un formato Blob
     const response = await fetch(archivoUri);
     const blob = await response.blob();

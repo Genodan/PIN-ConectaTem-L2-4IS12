@@ -271,9 +271,24 @@ describe('Nueva interfaz · Pacientes · ficha', () => {
     expect(within(panel).getByTestId('opcion-modulo-ficha-m1')).toBeOnTheScreen();
     expect(within(panel).getByTestId('opcion-modulo-ficha-m2')).toBeOnTheScreen();
 
-    // Elegir módulo, rellenar fecha de fin e instrucciones y confirmar asignación
+    // Elegir módulo, abrir calendario para fecha límite (los días previos a mañana están deshabilitados) y confirmar
     await fireEvent.press(within(panel).getByTestId('opcion-modulo-ficha-m1'));
-    await fireEvent.changeText(within(panel).getByTestId('input-fecha-fin-practica'), '20/12/2026');
+    await fireEvent.press(within(panel).getByTestId('input-fecha-fin-practica'));
+    const calendario = await within(panel).findByTestId('calendario-fecha-limite');
+
+    const ahora = new Date();
+    const hoyIso = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+    const manana = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1);
+    const mananaIso = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, '0')}-${String(manana.getDate()).padStart(2, '0')}`;
+
+    // Si hoy cae en el mismo mes que mañana, el botón de hoy aparece deshabilitado
+    if (ahora.getMonth() === manana.getMonth()) {
+      expect(within(calendario).getByTestId(`dia-${hoyIso}`)).toBeDisabled();
+    }
+    const botonManana = within(calendario).getByTestId(`dia-${mananaIso}`);
+    expect(botonManana).toBeEnabled();
+    await fireEvent.press(botonManana);
+
     await fireEvent.changeText(within(panel).getByTestId('input-instrucciones-ficha'), 'Practicar 5 minutos');
     await fireEvent.press(within(panel).getByTestId('boton-confirmar-asignar-practica'));
 
@@ -282,6 +297,7 @@ describe('Nueva interfaz · Pacientes · ficha', () => {
       pacienteId: 'p1',
       moduloId: 'm1',
       instrucciones: 'Practicar 5 minutos',
+      fechaLimite: mananaIso,
     });
     expect(await within(panel).findByText('Práctica «Intención Comunicativa» asignada a Niño.')).toBeOnTheScreen();
     expect(mockAlCambiarDatos).toHaveBeenCalled();

@@ -23,6 +23,7 @@ import {
   textoUltimaActividad,
 } from '../../services/pacientesTerapeutaService';
 import { ModuloResumen, crearPractica, obtenerModulos } from '../../services/practicasService';
+import { parsearFechaLimite } from '../../services/plazoTareaService';
 import { asignarModuloAPaciente, desasignarModuloDePaciente, obtenerModulosAsignadosAPaciente } from '../../services/modulosPacienteService';
 import { colores, textos } from '../../tema/kairos';
 
@@ -175,13 +176,15 @@ export default function PacientesTerapeuta() {
     alCambiarDatos(); // recarga el listado (el nombre puede haber cambiado) y las demás pestañas
   };
 
-  const alCrearPractica = async (moduloId: string, instrucciones: string) => {
+  const alCrearPractica = async (moduloId: string, instrucciones: string, fechaFin: string) => {
     if (!terapeutaActual || !seleccionado) return;
+    const fechaLimite = parsearFechaLimite(fechaFin);
     await crearPractica({
       terapeutaId: terapeutaActual,
       pacienteId: seleccionado,
       moduloId,
       instrucciones,
+      ...(fechaLimite ? { fechaLimite } : {}),
     });
     // Recargamos la ficha para que la nueva práctica aparezca al momento en el historial y progreso
     const fichaActualizada = await obtenerFichaPaciente(seleccionado);

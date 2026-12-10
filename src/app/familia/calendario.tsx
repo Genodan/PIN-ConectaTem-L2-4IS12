@@ -24,6 +24,7 @@ import { insigniasPorDia } from '../../services/rachaService';
 const COLOR_MARCA: Record<TipoHito, string> = {
   feedback: '#2e9e4f',
   enviada: '#1f78d1',
+  vencida: '#d93025',
 };
 // UT 1449: día en que la familia consiguió una insignia
 const COLOR_INSIGNIA = '#d4a017';
@@ -88,7 +89,7 @@ export default function CalendarioHitosScreen() {
     };
   }, [pacienteActual]);
 
-  const porDia = useMemo(() => hitosPorDia(practicas), [practicas]);
+  const porDia = useMemo(() => hitosPorDia(practicas, hoy), [practicas, hoy]);
   const rango = useMemo(() => rangoDeHitos(porDia), [porDia]);
   const insignias = useMemo(() => insigniasPorDia(practicas), [practicas]);
 
@@ -158,6 +159,10 @@ export default function CalendarioHitosScreen() {
               <View style={[styles.puntoLeyenda, { backgroundColor: COLOR_INSIGNIA }]} />
               <Text style={styles.textoLeyenda}>Insignia conseguida</Text>
             </View>
+            <View style={styles.itemLeyenda}>
+              <View style={[styles.puntoLeyenda, { backgroundColor: COLOR_MARCA.vencida }]} />
+              <Text style={styles.textoLeyenda}>Plazo vencido (no realizada)</Text>
+            </View>
           </View>
 
           {porDia.size === 0 ? (
@@ -191,12 +196,25 @@ export default function CalendarioHitosScreen() {
                       <Text style={styles.tituloModulo}>
                         Módulo: {practica.modulos?.titulo || 'Módulo asignado'}
                       </Text>
-                      <Text style={[styles.badge, tipo === 'feedback' ? styles.badgeFeedback : styles.badgeEnviada]}>
-                        {textoEstado(practica.estado)}
+                      <Text
+                        style={[
+                          styles.badge,
+                          tipo === 'feedback'
+                            ? styles.badgeFeedback
+                            : tipo === 'vencida'
+                            ? styles.badgeVencida
+                            : styles.badgeEnviada,
+                        ]}
+                      >
+                        {tipo === 'vencida' ? 'Plazo vencido' : textoEstado(practica.estado)}
                       </Text>
                     </View>
                     <Text style={styles.fechaHito}>
-                      {tipo === 'feedback' ? 'Evaluado el ' : 'Enviada el '}
+                      {tipo === 'feedback'
+                        ? 'Evaluado el '
+                        : tipo === 'vencida'
+                        ? 'Plazo vencido el '
+                        : 'Enviada el '}
                       {formatearFecha(fecha)}
                     </Text>
                     {tipo === 'feedback' && practica.feedback && (
@@ -255,6 +273,7 @@ const styles = StyleSheet.create({
   badge: { fontSize: 11, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
   badgeFeedback: { color: '#1b6b36', backgroundColor: '#e3f5e8' },
   badgeEnviada: { color: '#0050b3', backgroundColor: '#e6f7ff' },
+  badgeVencida: { color: '#b71c1c', backgroundColor: '#fdecea' },
   fechaHito: { fontSize: 12, color: '#666', marginBottom: 8 },
   tarjetaInsignia: {
     backgroundColor: '#fffbe6',

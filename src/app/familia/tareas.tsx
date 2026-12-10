@@ -19,6 +19,7 @@ import {
   textoEstado,
 } from '../../services/panelFamiliaService';
 import { marcarPracticaVistaPorLaFamilia } from '../../services/novedadesService';
+import { esUltimoDiaDePlazo, estaTareaVencida, formatearFechaLimite } from '../../services/plazoTareaService';
 import { FeedbackDePractica } from '../../components/FeedbackDePractica';
 import { RepetirPractica } from '../../components/RepetirPractica';
 import { EscucharInstrucciones } from '../../components/EscucharInstrucciones';
@@ -387,6 +388,12 @@ export default function MisTareasFamilia() {
   };
 
   const manejarEnvioVideo = async (tareaId: string) => {
+    const tareaActual = tareas.find((t) => t.id === tareaId);
+    if (tareaActual && estaTareaVencida(tareaActual)) {
+      mostrarAlerta('Plazo vencido', 'El plazo para realizar esta tarea ya ha pasado y no se puede enviar.');
+      return;
+    }
+
     if (!archivoSeleccionado) {
       mostrarAlerta('Aviso', 'Por favor, selecciona un archivo o graba un vídeo antes de enviar.');
       return;
@@ -395,7 +402,11 @@ export default function MisTareasFamilia() {
     setEnviando(true);
     try {
       // IMPORTANTE: Le pasamos la URI real para que el servicio pueda extraer el archivo físico
-      await enviarPractica(tareaId, archivoSeleccionado.uri, comentarioFamilia);
+      if (tareaActual?.fecha_limite) {
+        await enviarPractica(tareaId, archivoSeleccionado.uri, comentarioFamilia, tareaActual.fecha_limite);
+      } else {
+        await enviarPractica(tareaId, archivoSeleccionado.uri, comentarioFamilia);
+      }
       mostrarAlerta('¡Éxito!', `"${archivoSeleccionado.name}" enviado correctamente.`);
       await cargarTareas({ conservarAbierta: true });
     } catch (error: any) {
@@ -410,6 +421,7 @@ export default function MisTareasFamilia() {
   // UT 1141: prácticas agrupadas por módulo y, arriba del todo, el feedback más reciente
   const grupos = agruparPorModulo(tareas);
   const masReciente = practicaConFeedbackMasReciente(tareas);
+  const tareasUltimoDia = tareas.filter((t) => esUltimoDiaDePlazo(t));
   // UT 1449: racha semanal e insignias, calculadas con las mismas prácticas. Se ven en el historial,
   // de forma discreta: el resumen arriba y cada insignia marcada en la práctica donde se consiguió
   const racha = calcularRacha(tareas);
@@ -433,12 +445,19 @@ export default function MisTareasFamilia() {
   const tarjetaDePractica = (tarea: PracticaFamilia) => {
     const tareaNueva = esTareaNueva(tarea);
     const feedbackNuevo = esFeedbackNuevo(tarea);
+    const vencida = estaTareaVencida(tarea);
+    const ultimoDia = esUltimoDiaDePlazo(tarea);
+    const fechaLimiteTexto = formatearFechaLimite(tarea.fecha_limite);
     const modulo = tarea.modulos;
 
     return (
       <View
         key={tarea.id}
-        style={[styles.tarjetaTarea, (tareaNueva || feedbackNuevo) && styles.tarjetaConNovedad]}
+        style={[
+          styles.tarjetaTarea,
+          (tareaNueva || feedbackNuevo || ultimoDia) && styles.tarjetaConNovedad,
+          vencida && styles.tarjetaVencida,
+        ]}
         testID="tarjeta-practica"
       >
         <TouchableOpacity
@@ -448,6 +467,11 @@ export default function MisTareasFamilia() {
         >
           <Text style={styles.tituloModulo}>{modulo?.titulo || 'Módulo asignado'}</Text>
           <View style={styles.badges}>
+            {ultimoDia && (
+              <Text testID="badge-ultimo-dia" style={styles.badgeUltimoDia}>
+                Último día
+              </Text>
+            )}
             {tareaNueva && (
               <Text testID="novedad-tarea-nueva" style={[styles.badgeNuevo, styles.badgeTareaNueva]}>
                 Tarea nueva
@@ -457,11 +481,12 @@ export default function MisTareasFamilia() {
             <Text
               style={[
                 styles.estadoBadge,
+                vencida && styles.estadoVencida,
                 tarea.estado === 'completada' && styles.estadoEnviada,
                 tarea.estado === 'evaluada' && styles.estadoConFeedback,
               ]}
             >
-              {textoEstado(tarea.estado)}
+              {vencida ? 'Plazo vencido' : textoEstado(tarea.estado)}
             </Text>
           </View>
         </TouchableOpacity>
@@ -470,6 +495,23 @@ export default function MisTareasFamilia() {
             Asignada el {new Date(tarea.fecha_asignacion).toLocaleDateString('es-ES')}
           </Text>
         )}
+        {fechaLimiteTexto ? (
+          <Text
+            style={
+              vencida
+                ? styles.fechaVencida
+                : ultimoDia
+                ? styles.fechaUltimoDia
+                : styles.fechaPractica
+            }
+          >
+            {vencida
+              ? `Plazo vencido el ${fechaLimiteTexto} (no se puede realizar)`
+              : ultimoDia
+              ? `⏰ Último día para realizarla: ${fechaLimiteTexto}`
+              : `Fecha límite: ${fechaLimiteTexto}`}
+          </Text>
+        ) : null}
       </View>
     );
   };
@@ -477,28 +519,36 @@ export default function MisTareasFamilia() {
   // UT 1764: la práctica abierta, con la tarjeta del material y las pestañas «Tarea» y «Feedback»
   const vistaDePractica = (tarea: PracticaFamilia) => {
     const modulo = tarea.modulos;
+    const vencida = estaTareaVencida(tarea);
+    const ultimoDia = esUltimoDiaDePlazo(tarea);
+    const fechaLimiteTexto = formatearFechaLimite(tarea.fecha_limite);
     const materialesTexto = Array.isArray(modulo?.ideas_materiales)
       ? modulo.ideas_materiales.join(', ')
       : modulo?.ideas_materiales || 'No especificados';
-    const tono: TonoEstado =
-      tarea.estado === 'completada' ? 'enviada' : tarea.estado === 'evaluada' ? 'feedback' : 'pendiente';
+    const tono: TonoEstado = vencida
+      ? 'vencida'
+      : tarea.estado === 'completada'
+      ? 'enviada'
+      : tarea.estado === 'evaluada'
+      ? 'feedback'
+      : 'pendiente';
 
     // El feedback solo se enseña cuando la terapeuta ya lo ha enviado («Con feedback»): mientras la práctica
     // está «Enviada», la fila de feedback es un borrador y la familia no debe verlo ni oírlo
     const feedbackVisible = tarea.estado === 'evaluada' && tarea.feedback ? tarea.feedback : null;
     const feedbackNuevo = !!feedbackVisible && feedbackNuevoAlAbrir === tarea.id;
     const enviadaEl = tarea.fecha_envio ? ` el ${new Date(tarea.fecha_envio).toLocaleDateString('es-ES')}` : '';
+    const subtituloPartes = [
+      tarea.fecha_asignacion ? `Asignada el ${new Date(tarea.fecha_asignacion).toLocaleDateString('es-ES')}` : null,
+      fechaLimiteTexto ? `Límite: ${fechaLimiteTexto}` : null,
+    ].filter(Boolean);
 
     return (
       <DetallePractica
         key={tarea.id}
         titulo={modulo?.titulo || 'Módulo asignado'}
-        subtitulo={
-          tarea.fecha_asignacion
-            ? `Asignada el ${new Date(tarea.fecha_asignacion).toLocaleDateString('es-ES')}`
-            : undefined
-        }
-        textoEstado={textoEstado(tarea.estado)}
+        subtitulo={subtituloPartes.length > 0 ? subtituloPartes.join(' · ') : undefined}
+        textoEstado={vencida ? 'Plazo vencido' : textoEstado(tarea.estado)}
         tonoEstado={tono}
         feedbackNuevo={feedbackNuevo}
         onVolver={volverALaLista}
@@ -523,8 +573,22 @@ export default function MisTareasFamilia() {
           </>
         }
         tarea={
-          tarea.estado === 'pendientes' ? (
+          vencida ? (
+            <View style={styles.cajaPlazoVencido} testID="aviso-plazo-vencido">
+              <Text style={styles.tituloPlazoVencido}>Plazo finalizado</Text>
+              <Text style={textos.cuerpo}>
+                {`La fecha límite para realizar esta tarea era el ${fechaLimiteTexto}. Como ya ha pasado el plazo, ya no es posible adjuntar vídeo ni enviarla.`}
+              </Text>
+            </View>
+          ) : tarea.estado === 'pendientes' ? (
             <>
+              {ultimoDia ? (
+                <View style={styles.avisoUltimoDiaCaja} testID="aviso-ultimo-dia-detalle">
+                  <Text style={styles.avisoUltimoDiaTexto}>
+                    {`⏰ Hoy es el último día para realizar esta tarea (${fechaLimiteTexto}).`}
+                  </Text>
+                </View>
+              ) : null}
               <Text style={textos.tituloSeccion}>Comparte cómo ha ido</Text>
               <Text style={textos.cuerpo}>Graba o adjunta un vídeo de la práctica para tu terapeuta.</Text>
 
@@ -621,7 +685,9 @@ export default function MisTareasFamilia() {
             <>
               <Text style={textos.tituloSeccion}>Todavía no hay feedback</Text>
               <Text style={textos.cuerpo}>
-                {tarea.estado === 'pendientes'
+                {vencida
+                  ? 'Esta práctica no se realizó dentro del plazo límite, por lo que no dispone de feedback.'
+                  : tarea.estado === 'pendientes'
                   ? 'Cuando envíes la práctica, tu terapeuta la revisará y aquí verás su feedback.'
                   : 'Tu terapeuta todavía está revisando la práctica. Cuando envíe su feedback, lo verás aquí.'}
               </Text>
@@ -803,6 +869,17 @@ export default function MisTareasFamilia() {
           </View>
         </View>
 
+        {/* RECORDATORIO DE ÚLTIMO DÍA DE PLAZO */}
+        {tareasUltimoDia.length > 0 && (
+          <View style={styles.avisoUltimoDiaBanner} testID="aviso-ultimo-dia-tareas">
+            <Text style={styles.avisoUltimoDiaTexto}>
+              {tareasUltimoDia.length === 1
+                ? `⏰ Recordatorio: hoy es el último día para realizar «${tareasUltimoDia[0].modulos?.titulo || 'tu práctica'}».`
+                : `⏰ Recordatorio: hoy es el último día para realizar ${tareasUltimoDia.length} tareas pendientes.`}
+            </Text>
+          </View>
+        )}
+
         {/* FEEDBACK MÁS RECIENTE: lo primero que ve la familia al entrar */}
         {masReciente?.feedback && (
           <View style={styles.tarjetaUltimoFeedback}>
@@ -980,7 +1057,17 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   tarjetaConNovedad: { borderColor: colores.naranja, borderWidth: 2 },
+  tarjetaVencida: { borderColor: '#E57373', borderWidth: 1.5, backgroundColor: '#FFF9F9' },
   badgeTareaNueva: { backgroundColor: colores.naranja },
+  badgeUltimoDia: {
+    color: '#9A3412',
+    fontWeight: 'bold',
+    fontSize: 12,
+    backgroundColor: '#FFE0B2',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   badgeNuevo: {
     color: '#fff',
@@ -992,8 +1079,43 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   fechaPractica: { color: '#888', fontSize: 12, marginTop: 4 },
+  fechaUltimoDia: { color: '#C2410C', fontSize: 12, fontWeight: 'bold', marginTop: 4 },
+  fechaVencida: { color: '#B71C1C', fontSize: 12, fontWeight: 'bold', marginTop: 4 },
   estadoEnviada: { color: '#004085', backgroundColor: '#cce5ff' },
   estadoConFeedback: { color: '#135200', backgroundColor: '#d9f7be' },
+  estadoVencida: { color: '#B71C1C', backgroundColor: '#FDECEA' },
+  avisoUltimoDiaBanner: {
+    marginTop: 16,
+    backgroundColor: '#FFF4E5',
+    borderWidth: 1.5,
+    borderColor: colores.naranja,
+    borderRadius: 10,
+    padding: 12,
+  },
+  avisoUltimoDiaCaja: {
+    backgroundColor: '#FFF4E5',
+    borderWidth: 1,
+    borderColor: colores.naranja,
+    borderRadius: 10,
+    padding: 12,
+  },
+  avisoUltimoDiaTexto: {
+    color: '#9A3412',
+    fontWeight: 'bold',
+    fontSize: 13,
+  },
+  cajaPlazoVencido: {
+    backgroundColor: '#FDECEA',
+    borderWidth: 1,
+    borderColor: '#E57373',
+    borderRadius: 12,
+    padding: 16,
+    gap: 8,
+  },
+  tituloPlazoVencido: {
+    ...textos.tituloSeccion,
+    color: '#B71C1C',
+  },
   estadoBadge: {
     color: '#856404',
     fontWeight: 'bold',

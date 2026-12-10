@@ -8,13 +8,14 @@ import { colores, textos } from '../../tema/kairos';
 // Solo se ocupa del marco y de las pestañas: el contenido de cada zona lo pone quien la usa.
 
 export type PestanaPractica = 'tarea' | 'feedback';
-export type TonoEstado = 'pendiente' | 'enviada' | 'feedback';
+export type TonoEstado = 'pendiente' | 'enviada' | 'feedback' | 'vencida';
 
 // Estados diferenciados por color y por texto (nunca solo por color)
 const ESTILO_ESTADO: Record<TonoEstado, { fondo: string; texto: string }> = {
   pendiente: { fondo: colores.blanco, texto: colores.negro },
   enviada: { fondo: colores.azul, texto: colores.negro },
   feedback: { fondo: colores.verdeOscuro, texto: colores.blanco },
+  vencida: { fondo: '#FDECEA', texto: '#B71C1C' },
 };
 
 // Por debajo de este ancho las dos zonas van una debajo de otra (la versión de móvil es la UT 1797)

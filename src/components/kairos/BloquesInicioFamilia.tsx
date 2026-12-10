@@ -22,10 +22,17 @@ import { ModuloPractica, PracticaFamilia } from '../../services/panelFamiliaServ
 import {
   colorBaseDePatron,
   conteoActividadPorDia,
+  diasConTareasVencidas,
   fechaCortaTarea,
   fechaDiaMes,
   patronDeModuloOAzar,
 } from '../../services/inicioFamiliaService';
+import {
+  esUltimoDiaDePlazo,
+  estaTareaVencida,
+  fechaLimiteADate,
+  formatearFechaLimite,
+} from '../../services/plazoTareaService';
 
 // Bloques visuales del inicio de la familia (Figma: «INICIO - FAMILIA»).
 
@@ -59,6 +66,41 @@ const estiloDegradadoWeb = (colorHex: string, inicio = '42%', fin = '84%') =>
       } as any)
     : undefined;
 
+// ---- 0. Aviso de último día de plazo ----
+export const AvisoUltimoDia = ({
+  tareas,
+  onAbrirTarea,
+}: {
+  tareas: PracticaFamilia[];
+  onAbrirTarea: (tareaId: string) => void;
+}) => {
+  if (tareas.length === 0) return null;
+  const primera = tareas[0];
+  const nombres = tareas.map((t) => t.modulos?.titulo ?? 'Práctica pendiente').join(', ');
+  const mensaje =
+    tareas.length === 1
+      ? `Hoy es el último día para realizar «${nombres}». Complétala antes de que termine el día.`
+      : `Hoy es el último día para realizar ${tareas.length} tareas: ${nombres}.`;
+
+  return (
+    <View style={estilos.avisoUltimoDia} testID="aviso-ultimo-dia">
+      <View style={estilos.avisoUltimoDiaTextos}>
+        <Text style={estilos.avisoUltimoDiaTitulo}>⏰ Recordatorio · Último día de plazo</Text>
+        <Text style={estilos.avisoUltimoDiaCuerpo}>{mensaje}</Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Abrir tarea que vence hoy"
+        testID="boton-abrir-ultimo-dia"
+        style={estilos.botonUltimoDia}
+        onPress={() => onAbrirTarea(primera.id)}
+      >
+        <Text style={estilos.textoBotonUltimoDia}>Realizar ahora</Text>
+      </Pressable>
+    </View>
+  );
+};
+
 // ---- 1. Banner principal «Para hacer hoy» ----
 export const BannerParaHacerHoy = ({
   tarea,
@@ -76,12 +118,20 @@ export const BannerParaHacerHoy = ({
     ? patronDeModuloOAzar(tarea.modulos?.id ?? tarea.id, tituloModulo)
     : 'reloj-de-la-calma';
   const colorFondo = tarea ? colorBaseDePatron(patron) : colores.verde;
+  const esUltimoDia = tarea ? esUltimoDiaDePlazo(tarea) : false;
+  const fechaLimiteTexto = tarea ? formatearFechaLimite(tarea.fecha_limite) : null;
 
   const detalles = tarea
     ? [
         `Tarea #${numeroOrden}`,
         tituloModulo,
-        tarea.fecha_asignacion ? fechaCortaTarea(tarea.fecha_asignacion) : null,
+        esUltimoDia
+          ? `Vence hoy (${fechaLimiteTexto})`
+          : fechaLimiteTexto
+          ? `Límite: ${fechaLimiteTexto}`
+          : tarea.fecha_asignacion
+          ? fechaCortaTarea(tarea.fecha_asignacion)
+          : null,
         nombreTerapeuta ? `Asignada por ${nombreTerapeuta}` : null,
       ]
         .filter(Boolean)
@@ -108,7 +158,9 @@ export const BannerParaHacerHoy = ({
         <View style={estilos.bannerFilaSuperior}>
           <Text style={[textos.cuerpo, !tarea && estilos.textoBlanco]}>Para hacer hoy</Text>
           <View style={estilos.pildoraBlanca}>
-            <Text style={estilos.textoPildoraBlanca}>{tarea ? 'En curso' : 'Al día'}</Text>
+            <Text style={estilos.textoPildoraBlanca}>
+              {!tarea ? 'Al día' : esUltimoDia ? 'Último día' : 'En curso'}
+            </Text>
           </View>
         </View>
 
@@ -249,8 +301,18 @@ export const ListaMisTareas = ({
         <View style={estilos.listaFilasTareas}>
           {visibles.map((t, idx) => {
             const completada = t.estado === 'completada' || t.estado === 'evaluada';
+            const vencida = estaTareaVencida(t);
+            const ultimoDia = esUltimoDiaDePlazo(t);
+            const fechaLimiteTexto = formatearFechaLimite(t.fecha_limite);
             const tituloModulo = t.modulos?.titulo ?? 'Módulo asignado';
             const subtitulo = t.instrucciones?.trim() || t.modulos?.objetivo || tituloModulo;
+            const textoFecha = vencida && fechaLimiteTexto
+              ? `Plazo vencido · ${fechaLimiteTexto}`
+              : ultimoDia && fechaLimiteTexto
+              ? `Último día · Hoy (${fechaLimiteTexto})`
+              : fechaLimiteTexto && !completada
+              ? `${fechaCortaTarea(t.fecha_asignacion)} · Límite ${fechaLimiteTexto}`
+              : fechaCortaTarea(t.fecha_asignacion);
 
             return (
               <View
@@ -265,18 +327,26 @@ export const ListaMisTareas = ({
                   <Text style={estilos.tareaSubtitulo} numberOfLines={1}>
                     {subtitulo}
                   </Text>
-                  <Text style={estilos.tareaFecha}>{fechaCortaTarea(t.fecha_asignacion)}</Text>
+                  <Text style={[estilos.tareaFecha, vencida && estilos.tareaFechaVencida]}>
+                    {textoFecha}
+                  </Text>
                 </View>
 
                 <View style={estilos.tareaAcciones}>
                   <View
                     style={[
                       estilos.badgeEstado,
-                      completada ? estilos.badgeCompletada : estilos.badgePendiente,
+                      completada
+                        ? estilos.badgeCompletada
+                        : vencida
+                        ? estilos.badgeVencida
+                        : ultimoDia
+                        ? estilos.badgeUltimoDia
+                        : estilos.badgePendiente,
                     ]}
                   >
-                    <Text style={estilos.textoBadgeEstado}>
-                      {completada ? 'Completada' : 'Pendiente'}
+                    <Text style={[estilos.textoBadgeEstado, vencida && estilos.textoBadgeVencida]}>
+                      {completada ? 'Completada' : vencida ? 'Plazo vencido' : ultimoDia ? 'Último día' : 'Pendiente'}
                     </Text>
                   </View>
                   <Pressable
@@ -323,6 +393,7 @@ export const AgendaFamilia = ({
   }, [elegido]);
 
   const actividadPorDia = useMemo(() => conteoActividadPorDia(practicas), [practicas]);
+  const vencidasPorDia = useMemo(() => diasConTareasVencidas(practicas, hoy), [practicas, hoy]);
 
   // Construcción del mes empezando en lunes
   const primero = new Date(vista.anio, vista.mes, 1);
@@ -345,9 +416,14 @@ export const AgendaFamilia = ({
   const nombreMes = NOMBRES_MESES[vista.mes];
   const claveElegido = aTextoISO(diaElegido);
   const eventosDiaElegido = actividadPorDia.get(claveElegido) ?? 0;
+  const vencidasDiaElegido = vencidasPorDia.get(claveElegido) ?? 0;
 
   const textoPieCalendario =
-    eventosDiaElegido > 0
+    vencidasDiaElegido > 0
+      ? `${fechaDiaMes(diaElegido)} · Plazo vencido (${vencidasDiaElegido} ${
+          vencidasDiaElegido === 1 ? 'tarea sin realizar' : 'tareas sin realizar'
+        })`
+      : eventosDiaElegido > 0
       ? `${fechaDiaMes(diaElegido)} · ${eventosDiaElegido} ${eventosDiaElegido === 1 ? 'actividad' : 'actividades'}`
       : `${fechaDiaMes(diaElegido)} · ${pendientesOrdenadas.length} ${
           pendientesOrdenadas.length === 1 ? 'quehacer pendiente' : 'quehaceres pendientes'
@@ -392,21 +468,31 @@ export const AgendaFamilia = ({
             {dias.slice(s * 7, s * 7 + 7).map((d) => {
               const fueraDeMes = d.getMonth() !== vista.mes;
               const esElegido = d.getTime() === elegido;
-              const marcas = Math.min(2, actividadPorDia.get(aTextoISO(d)) ?? 0);
+              const clave = aTextoISO(d);
+              const tieneVencida = (vencidasPorDia.get(clave) ?? 0) > 0;
+              const marcas = Math.min(tieneVencida ? 1 : 2, actividadPorDia.get(clave) ?? 0);
 
               return (
                 <Pressable
                   key={d.getTime()}
                   accessibilityRole="button"
                   accessibilityState={{ selected: esElegido }}
+                  testID={`calendario-familia-dia-${clave}`}
                   style={[estilos.dia, esMovil && estilos.diaMovil, esElegido && estilos.diaElegido]}
                   onPress={() => setDiaElegido(inicioDelDia(d))}
                 >
                   <Text style={[estilos.textoDia, fueraDeMes && estilos.textoFueraDeMes]}>
                     {d.getDate()}
                   </Text>
-                  {marcas > 0 ? (
+                  {tieneVencida || marcas > 0 ? (
                     <View style={estilos.filaPuntos}>
+                      {tieneVencida ? (
+                        <View
+                          testID={`marca-vencida-${clave}`}
+                          accessibilityLabel="Plazo vencido"
+                          style={estilos.puntoVencida}
+                        />
+                      ) : null}
                       {Array.from({ length: marcas }, (_, i) => (
                         <View key={i} style={estilos.puntoDia} />
                       ))}
@@ -418,8 +504,17 @@ export const AgendaFamilia = ({
           </View>
         ))}
 
+        {vencidasPorDia.size > 0 ? (
+          <View style={estilos.leyendaVencida} testID="leyenda-plazo-vencido">
+            <View style={estilos.puntoVencida} />
+            <Text style={estilos.textoLeyendaVencida}>Plazo vencido (tarea sin realizar)</Text>
+          </View>
+        ) : null}
+
         <Pressable accessibilityRole="link" onPress={onAbrirCalendario} style={[estilos.pieCalendario, esMovil && estilos.enlaceMovil]}>
-          <Text style={estilos.textoPieCalendario}>{textoPieCalendario}</Text>
+          <Text style={[estilos.textoPieCalendario, vencidasDiaElegido > 0 && estilos.textoPieVencido]}>
+            {textoPieCalendario}
+          </Text>
         </Pressable>
       </View>
 
@@ -433,6 +528,12 @@ export const AgendaFamilia = ({
           <View style={estilos.listaTuSemana}>
             {pendientesOrdenadas.slice(0, MAX_PENDIENTES_AGENDA).map((tarea) => {
               const titulo = tarea.modulos?.titulo ?? 'Práctica pendiente';
+              const limiteDate = fechaLimiteADate(tarea.fecha_limite);
+              const etiquetaFecha = esUltimoDiaDePlazo(tarea, hoy)
+                ? 'Hoy · Último día'
+                : limiteDate
+                ? `Límite ${fechaDiaMes(limiteDate)}`
+                : fechaCortaTarea(tarea.fecha_asignacion, hoy);
               return (
                 <Pressable
                   key={tarea.id}
@@ -441,9 +542,7 @@ export const AgendaFamilia = ({
                   style={[estilos.filaTuSemana, esMovil && estilos.enlaceMovil]}
                   onPress={() => onAbrirTarea(tarea.id)}
                 >
-                  <Text style={estilos.fechaTuSemana}>
-                    {fechaCortaTarea(tarea.fecha_asignacion, hoy)}
-                  </Text>
+                  <Text style={estilos.fechaTuSemana}>{etiquetaFecha}</Text>
                   <Text style={[textos.cuerpo, estilos.flex]} numberOfLines={2}>
                     {`Practicar ${titulo}.`}
                   </Text>
@@ -815,6 +914,9 @@ const estilos = StyleSheet.create({
     color: colores.texto,
     marginTop: 2,
   },
+  tareaFechaVencida: {
+    color: '#B71C1C',
+  },
   tareaAcciones: {
     alignItems: 'flex-end',
     gap: 10,
@@ -832,10 +934,60 @@ const estilos = StyleSheet.create({
   badgePendiente: {
     backgroundColor: '#C9C9C9',
   },
+  badgeUltimoDia: {
+    backgroundColor: '#FFE0B2',
+  },
+  badgeVencida: {
+    backgroundColor: '#FDECEA',
+  },
   textoBadgeEstado: {
     fontFamily: fuentes.semibold,
     fontSize: 12,
     color: colores.texto,
+  },
+  textoBadgeVencida: {
+    color: '#B71C1C',
+  },
+  avisoUltimoDia: {
+    backgroundColor: '#FFF4E5',
+    borderWidth: 1.5,
+    borderColor: colores.naranja,
+    borderRadius: 18,
+    padding: 16,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  avisoUltimoDiaTextos: {
+    flex: 1,
+    minWidth: 220,
+    gap: 4,
+  },
+  avisoUltimoDiaTitulo: {
+    fontFamily: fuentes.bold,
+    fontSize: 15,
+    color: '#9A3412',
+  },
+  avisoUltimoDiaCuerpo: {
+    ...textos.cuerpo,
+    fontSize: 14,
+    color: colores.texto,
+  },
+  botonUltimoDia: {
+    backgroundColor: colores.naranja,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  textoBotonUltimoDia: {
+    fontFamily: fuentes.semibold,
+    fontSize: 14,
+    color: colores.blanco,
   },
   enlaceVerTarea: {
     fontFamily: fuentes.regular,
@@ -925,6 +1077,23 @@ const estilos = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: colores.negro,
   },
+  puntoVencida: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#D93025',
+  },
+  leyendaVencida: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  textoLeyendaVencida: {
+    fontFamily: fuentes.regular,
+    fontSize: 11,
+    color: '#B71C1C',
+  },
   pieCalendario: {
     marginTop: 4,
     paddingTop: 4,
@@ -933,6 +1102,9 @@ const estilos = StyleSheet.create({
     fontFamily: fuentes.semibold,
     fontSize: 13,
     color: '#2B6E8C',
+  },
+  textoPieVencido: {
+    color: '#B71C1C',
   },
   tuSemana: {
     paddingHorizontal: 22,

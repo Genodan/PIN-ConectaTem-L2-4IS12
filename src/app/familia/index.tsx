@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { PantallaFamilia } from '../../components/kairos/PantallaFamilia';
 import {
   AgendaFamilia,
+  AvisoUltimoDia,
   BannerParaHacerHoy,
   CarruselMisModulos,
   ListaMisTareas,
@@ -157,6 +158,12 @@ export default function InicioFamilia() {
           <ActivityIndicator size="large" color={colores.amarillo} style={{ marginVertical: 32 }} />
         ) : (
           <View style={styles.contenidoPrincipal}>
+            {/* Recordatorio visible cuando hoy es el último día para realizar alguna tarea */}
+            <AvisoUltimoDia
+              tareas={resumen.tareasUltimoDia}
+              onAbrirTarea={(tareaId) => abrirTareas({ tareaId })}
+            />
+
             {/* Banner destacado «Para hacer hoy» */}
             <BannerParaHacerHoy
               tarea={resumen.destacada}

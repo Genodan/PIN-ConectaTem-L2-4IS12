@@ -1,5 +1,6 @@
 import { supabase } from '../utils/supabase';
 import { FeedbackResumen } from './feedbackService';
+import { estaTareaVencida } from './plazoTareaService';
 
 // Códigos de estado de una práctica y cómo se muestran en pantalla
 const TEXTO_ESTADO: Record<string, string> = {
@@ -23,6 +24,8 @@ export interface PracticaFamilia {
   estado: string;
   fecha_asignacion: string | null;
   fecha_envio: string | null;
+  // Fecha límite opcional (AAAA-MM-DD) asignada por la terapeuta
+  fecha_limite?: string | null;
   // UT 1406: instrucciones de la terapeuta para la familia (pueden no existir)
   instrucciones?: string | null;
   // Ruta del audio generado con IA de esas instrucciones (null si aún no existe)
@@ -60,6 +63,7 @@ export const obtenerPracticasDelPaciente = async (pacienteId: string): Promise<P
       estado,
       fecha_asignacion,
       fecha_envio,
+      fecha_limite,
       instrucciones,
       instrucciones_audio,
       visto_por_familia_en,
@@ -81,13 +85,13 @@ export const obtenerPracticasDelPaciente = async (pacienteId: string): Promise<P
 
 // UT 1139 · Novedades para la familia. Se comparan las fechas de la propia práctica con el momento en que la
 // familia la abrió por última vez (visto_por_familia_en).
-type PracticaConNovedad = Pick<PracticaFamilia, 'estado' | 'visto_por_familia_en'> & {
+type PracticaConNovedad = Pick<PracticaFamilia, 'estado' | 'visto_por_familia_en' | 'fecha_limite'> & {
   feedback?: Pick<FeedbackResumen, 'enviado_en' | 'fecha_evaluacion'> | null;
 };
 
-// Tarea asignada que la familia todavía no ha abierto
-export const esTareaNueva = (practica: PracticaConNovedad): boolean =>
-  practica.estado === 'pendientes' && !practica.visto_por_familia_en;
+// Tarea asignada que la familia todavía no ha abierto (si ya venció, no cuenta como tarea nueva)
+export const esTareaNueva = (practica: PracticaConNovedad, hoy: Date = new Date()): boolean =>
+  practica.estado === 'pendientes' && !practica.visto_por_familia_en && !estaTareaVencida(practica, hoy);
 
 // Feedback ya enviado por la terapeuta (práctica «Con feedback») que la familia no ha visto: o no ha abierto
 // nunca la práctica, o el feedback se envió después de la última vez que la abrió. Un borrador no cuenta.

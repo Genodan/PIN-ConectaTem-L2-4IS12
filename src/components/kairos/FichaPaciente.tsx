@@ -16,6 +16,9 @@ import {
   subtituloDeModulo,
 } from '../../services/pacientesTerapeutaService';
 import { ModuloResumen } from '../../services/practicasService';
+import { formatearFechaLimite, mananaDesde } from '../../services/plazoTareaService';
+import { formatearFecha } from '../../services/calendarioService';
+import { CalendarioMes } from '../CalendarioFechas';
 
 // Ficha del niño seleccionado (Figma: «Ficha del paciente seleccionado»)
 
@@ -63,10 +66,14 @@ export const FichaPaciente = ({
   const [asignarAbierto, setAsignarAbierto] = useState(false);
   const [menuModuloAbierto, setMenuModuloAbierto] = useState(false);
   const [moduloElegido, setModuloElegido] = useState<string | null>(null);
-  const [fechaFin, setFechaFin] = useState('');
+  const [fechaFin, setFechaFin] = useState<Date | null>(null);
+  const [calendarioAbierto, setCalendarioAbierto] = useState(false);
   const [instrucciones, setInstrucciones] = useState('');
   const [creandoPractica, setCreandoPractica] = useState(false);
   const [avisoPractica, setAvisoPractica] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+
+  // Solo se pueden elegir días a partir de mañana (hoy y días anteriores quedan bloqueados)
+  const minFechaLimite = useMemo(() => mananaDesde(hoy), [hoy]);
 
   // Lógica de módulos asignables a una tarea:
   // si el paciente tiene uno o varios módulos asignados, aparecen solo esos;
@@ -98,9 +105,11 @@ export const FichaPaciente = ({
     setCreandoPractica(true);
     setAvisoPractica(null);
     try {
-      await onCrearPractica(moduloElegido, instrucciones, fechaFin);
+      const fechaTexto = fechaFin ? formatearFecha(fechaFin) : '';
+      await onCrearPractica(moduloElegido, instrucciones, fechaTexto);
       const tituloMod = modulosParaTarea.find((m) => m.id === moduloElegido)?.titulo ?? 'el módulo';
-      setFechaFin('');
+      setFechaFin(null);
+      setCalendarioAbierto(false);
       setInstrucciones('');
       setAvisoPractica({ tipo: 'ok', texto: `Práctica «${tituloMod}» asignada a ${datos.nombreNino}.` });
     } catch (e) {
@@ -219,13 +228,20 @@ export const FichaPaciente = ({
             {tareas.length === 0 ? (
               <Text style={textos.cuerpo}>Todavía no tiene prácticas.</Text>
             ) : (
-              tareas.map((t) => (
-                <View key={t.id} style={estilos.tarea} testID="tarea-historial">
-                  {/* El aviso «!» de «Vencida» llegará con la fecha límite de las prácticas */}
-                  <Text style={[textos.cuerpo, estilos.flex]}>{t.titulo}</Text>
-                  <Text style={[textos.cuerpo, ESTILO_ESTADO[t.estado]]}>{t.estado}</Text>
-                </View>
-              ))
+              tareas.map((t) => {
+                const limiteTexto = formatearFechaLimite(t.fechaLimite);
+                return (
+                  <View key={t.id} style={estilos.tarea} testID="tarea-historial">
+                    <View style={estilos.flex}>
+                      <Text style={textos.cuerpo}>{t.titulo}</Text>
+                      {limiteTexto ? (
+                        <Text style={estilos.ayudaAsignar}>{`Límite: ${limiteTexto}`}</Text>
+                      ) : null}
+                    </View>
+                    <Text style={[textos.cuerpo, ESTILO_ESTADO[t.estado]]}>{t.estado}</Text>
+                  </View>
+                );
+              })
             )}
           </View>
           {soloLectura ? null : (
@@ -263,7 +279,10 @@ export const FichaPaciente = ({
                               hovered && estilos.selectorBotonHover,
                               menuModuloAbierto && estilos.selectorBotonAbierto,
                             ]}
-                            onPress={() => setMenuModuloAbierto((v) => !v)}
+                            onPress={() => {
+                              setMenuModuloAbierto((v) => !v);
+                              setCalendarioAbierto(false);
+                            }}
                           >
                             <View style={[estilos.puntoColorModulo, { backgroundColor: colorActual }]} />
                             <View style={estilos.flex}>
@@ -345,14 +364,70 @@ export const FichaPaciente = ({
                 </Text>
               </View>
 
-              <CampoTexto
-                etiqueta="Fecha de fin"
-                placeholder="DD/MM/AAAA"
-                value={fechaFin}
-                onChangeText={setFechaFin}
-                editable={!creandoPractica}
-                testID="input-fecha-fin-practica"
-              />
+              <View style={estilos.campoAsignar}>
+                <Text style={textos.cuerpoSemibold}>Fecha límite (opcional)</Text>
+                <View style={estilos.filaFechaSelector}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Seleccionar fecha límite (opcional)"
+                    accessibilityState={{ expanded: calendarioAbierto }}
+                    testID="input-fecha-fin-practica"
+                    disabled={creandoPractica}
+                    style={({ hovered }: any) => [
+                      estilos.selectorBoton,
+                      estilos.flex,
+                      hovered && estilos.selectorBotonHover,
+                      calendarioAbierto && estilos.selectorBotonAbierto,
+                    ]}
+                    onPress={() => {
+                      setCalendarioAbierto((v) => !v);
+                      setMenuModuloAbierto(false);
+                    }}
+                  >
+                    <Text style={estilos.iconoCalendario}>📅</Text>
+                    <Text
+                      style={fechaFin ? estilos.selectorTextoPrincipal : estilos.selectorTextoVacio}
+                      numberOfLines={1}
+                    >
+                      {fechaFin ? formatearFecha(fechaFin) : 'Sin fecha límite (toca para elegir)'}
+                    </Text>
+                    <Text style={[estilos.flechaSelector, calendarioAbierto && estilos.flechaSelectorAbierta]}>
+                      ▾
+                    </Text>
+                  </Pressable>
+                  {fechaFin ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Quitar fecha límite"
+                      testID="boton-quitar-fecha-fin"
+                      disabled={creandoPractica}
+                      style={estilos.botonQuitarFecha}
+                      onPress={() => setFechaFin(null)}
+                    >
+                      <Text style={estilos.textoQuitarFecha}>Quitar</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                {calendarioAbierto ? (
+                  <View style={estilos.cajaCalendario} testID="contenedor-calendario-fecha-limite">
+                    <CalendarioMes
+                      testID="calendario-fecha-limite"
+                      valor={fechaFin}
+                      min={minFechaLimite}
+                      mesInicial={fechaFin ?? minFechaLimite}
+                      onElegir={(fecha) => {
+                        setFechaFin(fecha);
+                        setCalendarioAbierto(false);
+                      }}
+                    />
+                  </View>
+                ) : null}
+
+                <Text style={estilos.ayudaAsignar}>
+                  Opcional. Solo puedes elegir días a partir de mañana; si la indicas, la familia recibirá un aviso el último día y no podrá realizarla pasado el plazo.
+                </Text>
+              </View>
 
               <CampoTexto
                 etiqueta="Instrucciones para la familia (opcional)"
@@ -420,6 +495,7 @@ const ESTILO_ESTADO: Record<EstadoHistorial, object> = {
   Pendiente: {},
   'Por revisar': {},
   Completada: { color: colores.verdeOscuro },
+  Vencida: { color: colores.rojo },
 };
 
 // Botón «Mensajes»: borde verde, o naranja si hay mensajes sin leer.
@@ -622,6 +698,48 @@ const estilos = StyleSheet.create({
     fontFamily: fuentes.semibold,
     fontSize: 14,
     color: colores.texto,
+    flex: 1,
+  },
+  selectorTextoVacio: {
+    fontFamily: fuentes.regular,
+    fontSize: 14,
+    color: colores.grisOscuro,
+    flex: 1,
+  },
+  filaFechaSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconoCalendario: {
+    fontSize: 16,
+  },
+  botonQuitarFecha: {
+    minHeight: 50,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colores.gris,
+    backgroundColor: colores.blanco,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  textoQuitarFecha: {
+    fontFamily: fuentes.semibold,
+    fontSize: 13,
+    color: colores.rojo,
+  },
+  cajaCalendario: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DCE2E0',
+    backgroundColor: colores.blanco,
+    padding: 8,
+    shadowColor: '#172D26',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   etiquetaPersonal: {
     paddingHorizontal: 8,

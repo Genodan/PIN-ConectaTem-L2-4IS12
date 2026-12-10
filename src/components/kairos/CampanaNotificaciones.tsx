@@ -15,6 +15,7 @@ const ETIQUETA: Record<TipoNotificacion, string> = {
   tarea: 'Tarea',
   feedback: 'Feedback',
   entrega: 'Entrega',
+  recordatorio: 'Último día',
 };
 
 const fechaCorta = (iso: string | null) => {
@@ -75,9 +76,9 @@ export const CampanaNotificaciones = ({
               accessibilityRole="link"
               testID="notificacion"
               onPress={() => abrir(n)}
-              style={estilos.fila}
+              style={[estilos.fila, n.tipo === 'recordatorio' && estilos.filaRecordatorio]}
             >
-              <View style={estilos.punto} />
+              <View style={[estilos.punto, n.tipo === 'recordatorio' && estilos.puntoRecordatorio]} />
               <View style={estilos.textos}>
                 <Text style={textos.microSemibold}>
                   {ETIQUETA[n.tipo]}
@@ -132,6 +133,11 @@ const estilos = StyleSheet.create({
     borderColor: colores.naranja,
     backgroundColor: colores.blanco,
   },
+  filaRecordatorio: {
+    borderColor: colores.rojo,
+    backgroundColor: '#FFF5F4',
+  },
   punto: { width: 10, height: 10, marginTop: 4, borderRadius: 5, backgroundColor: colores.naranja },
+  puntoRecordatorio: { backgroundColor: colores.rojo },
   textos: { flex: 1, gap: 2 },
 });
