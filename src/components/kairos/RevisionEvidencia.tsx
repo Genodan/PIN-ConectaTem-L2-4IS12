@@ -30,6 +30,7 @@ import {
 import { enviarFeedback } from '../../services/darFeedbackService';
 import { FrasesPorApartado, frasesDelResumen, resumenParaGuardar, textoDeFrases } from '../../services/momentosResumen';
 import { ResumenEditableConMomentos } from '../ResumenConMomentos';
+import { notaDeVozParaSaltar } from '../../services/notaDeVozWav';
 
 // Panel derecho de «Evidencias» (Figma: «Detalle de evidencia» + «Asistente de IA»).
 // Por revisar: la terapeuta escribe o graba el feedback (la IA lo transcribe y propone un resumen, UT 1122),
@@ -105,8 +106,10 @@ export const RevisionEvidencia = ({ evidencia, onEnviado, hoy }: { evidencia: Ev
     try {
       await grabadora.stop();
       await setAudioModeAsync({ allowsRecording: false });
-      const uri = grabadora.uri;
-      if (!uri) throw new Error('No se ha guardado la grabación.');
+      const grabacion = grabadora.uri;
+      if (!grabacion) throw new Error('No se ha guardado la grabación.');
+      // UT 1402: en la web se sube en WAV, si no el navegador no deja saltar al minuto de cada frase
+      const uri = await notaDeVozParaSaltar(grabacion);
       // Se reutiliza la fila del borrador si la hay (tarea_id es único)
       const id = await crearFeedbackInicial(evidencia.id, uri);
       setFeedbackId(id);
