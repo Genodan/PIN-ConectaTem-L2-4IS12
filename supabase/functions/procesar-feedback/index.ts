@@ -60,8 +60,10 @@ function json(body: unknown, status = 200): Response {
 // La ruta guardada puede traer el prefijo «feedbacks/»; dentro del bucket va sin él
 const rutaEnBucket = (audioUrl: string) => audioUrl.replace(new RegExp(`^${BUCKET}/`), "");
 
-// Gemini a veces responde 503 («high demand») o 429 (cuota): son errores pasajeros, se reintenta
-async function conReintentos<T>(operacion: () => Promise<T>, intentos = 3): Promise<T> {
+// Gemini a veces responde 503 («high demand») o 429 (cuota): son errores pasajeros, se reintenta.
+// Con 3 intentos (2 + 4 s de espera) el 14/12 el resumen falló en hora punta: ahora son 5 intentos
+// (2 + 4 + 6 + 8 s), unos 20 s más como mucho, lejos del límite de tiempo de la función
+async function conReintentos<T>(operacion: () => Promise<T>, intentos = 5): Promise<T> {
   for (let intento = 1; ; intento++) {
     try {
       return await operacion();
