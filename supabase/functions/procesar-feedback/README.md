@@ -44,6 +44,20 @@ La función no arranca sola. Opciones:
 
 Para repetir el proceso con la misma fila hay que vaciar antes `transcripcion` y `resumen_estructurado`.
 
+## UT 1402: cada frase del resumen con su momento de la nota de voz
+
+- La transcripción se pide con el tiempo de cada palabra (`mode: { type: "verbatim", timestamp_granularities: ["word"] }`;
+  el modo `"smart"` no admite tiempos). Si Gemini lo rechaza o no devuelve tiempos, se repite la petición de
+  siempre (`"smart"`) y el resumen sale sin momentos: nada se rompe.
+- Las palabras se agrupan en fragmentos (frase o pausa larga) con el segundo en que empiezan (`momentos.ts`).
+- La IA del resumen lee los fragmentos numerados (`[3 · 0:12] texto`) y, por cada frase, devuelve el número del
+  fragmento del que sale; el código lo cambia por el segundo real.
+- Se guarda en `resumen_estructurado.frases = { punto_fuerte: [{ texto, segundo }], a_mejorar: [...], foco_semana: [...] }`.
+  Los tres textos de siempre se siguen guardando (las frases unidas): las pantallas que no conocen los momentos
+  funcionan igual, y los resúmenes antiguos (sin `frases`) se ven como antes.
+- Pruebas de la lógica: `__tests__/momentosResumen.test.ts`. Tras cambiar el código hay que volver a desplegar:
+  `supabase functions deploy procesar-feedback`.
+
 ## Decisiones
 
 - Recibe solo `feedback_id`: lee el audio del Storage con la clave de servicio, así no se puede

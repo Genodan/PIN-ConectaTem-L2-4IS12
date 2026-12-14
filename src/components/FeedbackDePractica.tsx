@@ -1,15 +1,32 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { BotonTactil } from './BotonTactil';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { supabase } from '../utils/supabase';
+import { frasesDelResumen } from '../services/momentosResumen';
+import { FrasesConMomento } from './ResumenConMomentos';
+
+// UT 1402: el reproductor deja aquí la función para que suene desde un segundo concreto
+type SaltarA = React.MutableRefObject<((segundo: number) => void) | null>;
 
 // -------------------------------------------------------------
 // REPRODUCTOR DE AUDIO (expo-audio)
 // -------------------------------------------------------------
-const ReproductorAudio = ({ uri }: { uri: string }) => {
+const ReproductorAudio = ({ uri, saltarA }: { uri: string; saltarA?: SaltarA }) => {
   const player = useAudioPlayer(uri);
   const estado = useAudioPlayerStatus(player);
+
+  // UT 1402: al pulsar una frase del resumen, la nota de voz suena desde el momento en que se dijo
+  useEffect(() => {
+    if (!saltarA) return;
+    saltarA.current = async (segundo: number) => {
+      await player.seekTo(segundo);
+      player.play();
+    };
+    return () => {
+      saltarA.current = null;
+    };
+  }, [player, saltarA]);
 
   const alPulsar = async () => {
     if (estado.playing) {
@@ -48,6 +65,7 @@ export const FeedbackDePractica = ({ feedback }: { feedback: any }) => {
 
   const [audioUrlFirmada, setAudioUrlFirmada] = useState<string | null>(null);
   const [cargandoAudio, setCargandoAudio] = useState(true);
+  const saltarA: SaltarA = useRef(null);
 
   // 1. OBTENER URL SEGURA PARA EL AUDIO
   useEffect(() => {
@@ -98,6 +116,10 @@ export const FeedbackDePractica = ({ feedback }: { feedback: any }) => {
 
   const focoSemanaTexto = resumenIA?.foco_semana || resumenIA?.foco_proxima_semana;
 
+  // UT 1402: cada frase con el minuto de la nota de voz (los resúmenes anteriores no lo tienen)
+  const frases = frasesDelResumen(resumenIA);
+  const escucharDesde = audioUrlFirmada ? (segundo: number) => saltarA.current?.(segundo) : undefined;
+
   // UT 1353: lo generado por la IA solo se muestra cuando la terapeuta lo ha revisado y enviado
   // (resumen aprobado o resumen escrito por ella). Antes, la familia solo oye la nota de voz.
   const revisadoPorTerapeuta = isAprobado || Boolean(feedbackObj.resumen_escrito);
@@ -109,7 +131,7 @@ export const FeedbackDePractica = ({ feedback }: { feedback: any }) => {
         cargandoAudio ? (
           <ActivityIndicator size="small" color="#0050b3" style={{ marginVertical: 10 }} />
         ) : audioUrlFirmada ? (
-          <ReproductorAudio uri={audioUrlFirmada} />
+          <ReproductorAudio uri={audioUrlFirmada} saltarA={saltarA} />
         ) : (
           <Text style={styles.errorText}>No se pudo cargar el audio.</Text>
         )
@@ -134,13 +156,28 @@ export const FeedbackDePractica = ({ feedback }: { feedback: any }) => {
                 <Text style={styles.textoBadgeIA}>✨ Generado con IA</Text>
               </View>
             </View>
-            {resumenIA.punto_fuerte ? (
+            {frases?.punto_fuerte.length ? (
+              <>
+                <Text style={styles.punto}>⭐ <Text style={styles.negrita}>Punto fuerte:</Text></Text>
+                <FrasesConMomento frases={frases.punto_fuerte} onEscuchar={escucharDesde} />
+              </>
+            ) : resumenIA.punto_fuerte ? (
               <Text style={styles.punto}>⭐ <Text style={styles.negrita}>Punto fuerte:</Text> {resumenIA.punto_fuerte}</Text>
             ) : null}
-            {resumenIA.a_mejorar ? (
+            {frases?.a_mejorar.length ? (
+              <>
+                <Text style={styles.punto}>📈 <Text style={styles.negrita}>A mejorar:</Text></Text>
+                <FrasesConMomento frases={frases.a_mejorar} onEscuchar={escucharDesde} />
+              </>
+            ) : resumenIA.a_mejorar ? (
               <Text style={styles.punto}>📈 <Text style={styles.negrita}>A mejorar:</Text> {resumenIA.a_mejorar}</Text>
             ) : null}
-            {focoSemanaTexto ? (
+            {frases?.foco_semana.length ? (
+              <>
+                <Text style={styles.punto}>🎯 <Text style={styles.negrita}>Foco semana:</Text></Text>
+                <FrasesConMomento frases={frases.foco_semana} onEscuchar={escucharDesde} />
+              </>
+            ) : focoSemanaTexto ? (
               <Text style={styles.punto}>🎯 <Text style={styles.negrita}>Foco semana:</Text> {focoSemanaTexto}</Text>
             ) : null}
           </View>

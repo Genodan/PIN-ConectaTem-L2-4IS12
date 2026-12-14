@@ -28,6 +28,8 @@ import {
   procesarAudioConIA,
 } from '../../services/feedbackService';
 import { enviarFeedback } from '../../services/darFeedbackService';
+import { FrasesPorApartado, frasesDelResumen, resumenParaGuardar, textoDeFrases } from '../../services/momentosResumen';
+import { ResumenEditableConMomentos } from '../ResumenConMomentos';
 
 // Panel derecho de «Evidencias» (Figma: «Detalle de evidencia» + «Asistente de IA»).
 // Por revisar: la terapeuta escribe o graba el feedback (la IA lo transcribe y propone un resumen, UT 1122),
@@ -67,6 +69,9 @@ export const RevisionEvidencia = ({ evidencia, onEnviado, hoy }: { evidencia: Ev
   const [feedbackId, setFeedbackId] = useState<string | null>(borrador?.id ?? null);
   const [resumen, setResumen] = useState<ResumenEditable>(borrador ? resumenEditableDe(borrador.resumen) : RESUMEN_VACIO);
   const [resumenOriginal, setResumenOriginal] = useState<ResumenEstructurado | null>(borrador?.resumen ?? null);
+  // UT 1402: frases del resumen con el minuto de la nota de voz, y la nota de voz para oírlas
+  const [frases, setFrases] = useState<FrasesPorApartado | null>(borrador ? frasesDelResumen(borrador.resumen) : null);
+  const [rutaAudio, setRutaAudio] = useState<string | null>(borrador?.audioUrl ?? null);
   const [decision, setDecision] = useState<Decision>('pendiente');
   const [asistenteAbierto, setAsistenteAbierto] = useState(false);
   const [fase, setFase] = useState<Fase>('listo');
@@ -109,6 +114,8 @@ export const RevisionEvidencia = ({ evidencia, onEnviado, hoy }: { evidencia: Ev
       setTexto(ia.transcripcion ?? '');
       setResumenOriginal(ia.resumen_estructurado ?? null);
       setResumen(resumenEditableDe(ia.resumen_estructurado ?? null));
+      setFrases(frasesDelResumen(ia.resumen_estructurado ?? null));
+      setRutaAudio(uri);
       setDecision('pendiente');
       setAsistenteAbierto(true);
       setMensaje({ tipo: 'ok', texto: 'Revisa el texto y el resumen del asistente antes de enviarlo.' });
@@ -140,7 +147,7 @@ export const RevisionEvidencia = ({ evidencia, onEnviado, hoy }: { evidencia: Ev
         await actualizarFeedbackFinal(feedbackId, evidencia.id, {
           transcripcion: aprobado ? final : null,
           resumen_aprobado: aprobado,
-          resumen_estructurado: aprobado ? resumen : resumenOriginal,
+          resumen_estructurado: aprobado ? resumenParaGuardar(resumen, frases) : resumenOriginal,
           resumen_escrito: aprobado ? null : final,
         });
       } else {
@@ -329,6 +336,23 @@ export const RevisionEvidencia = ({ evidencia, onEnviado, hoy }: { evidencia: Ev
                       ? 'Resumen descartado: la familia solo verá tu texto.'
                       : 'Puedes corregir el resumen. Apruébalo (✓) para que la familia lo vea o descártalo (✕).'}
                 </Text>
+                {frases ? (
+                  <ResumenEditableConMomentos
+                    apartados={SECCIONES_RESUMEN}
+                    resumen={resumen}
+                    frases={frases}
+                    rutaAudio={rutaAudio}
+                    editable={fase === 'listo' && decision !== 'descartado'}
+                    descartado={decision === 'descartado'}
+                    onCambiarTexto={(clave, t) => setResumen((r) => ({ ...r, [clave]: t }))}
+                    onCambiarFrase={(clave, i, t) => {
+                      const nuevas = frases[clave].map((f, j) => (j === i ? { ...f, texto: t } : f));
+                      setFrases({ ...frases, [clave]: nuevas });
+                      setResumen((r) => ({ ...r, [clave]: textoDeFrases(nuevas) }));
+                    }}
+                  />
+                ) : (
+                <>
                 {SECCIONES_RESUMEN.map(({ clave, titulo }) => (
                   <View key={clave} style={estilos.apartado}>
                     <Text style={estilos.tituloApartado}>{titulo}</Text>
@@ -343,6 +367,8 @@ export const RevisionEvidencia = ({ evidencia, onEnviado, hoy }: { evidencia: Ev
                     />
                   </View>
                 ))}
+                </>
+                )}
               </>
             ) : (
               <Text style={textos.cuerpo}>

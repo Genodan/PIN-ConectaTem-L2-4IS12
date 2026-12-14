@@ -11,6 +11,10 @@
 //   3. Genera el resumen en tres apartados fijos (JSON) sin añadir nada que no se haya dicho.
 //   4. Guarda transcripcion y resumen_estructurado en la misma fila.
 //
+// UT 1402: la transcripción se pide con la marca de tiempo de cada palabra; con ella cada frase del
+// resumen lleva el segundo de la nota de voz en que la terapeuta lo dijo (resumen_estructurado.frases).
+// Si Gemini no da los tiempos, todo funciona como antes, solo que sin momentos.
+//
 // Si la fila ya tiene transcripción, no vuelve a llamar a Gemini (cuida la cuota).
 //
 // Secretos (nunca en el código ni en .env.local):
@@ -19,6 +23,14 @@
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los inyecta Supabase automáticamente.
 import { GoogleGenAI, Type } from "npm:@google/genai@^2.27.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  type Fragmento,
+  agruparEnFragmentos,
+  extraerPalabras,
+  frasesConSegundo,
+  resumenDesdeFrases,
+  transcripcionConMarcas,
+} from "./momentos.ts";
 
 const MODELO_TRANSCRIPCION = Deno.env.get("GEMINI_MODEL_TRANSCRIPCION") ?? "gemini-3.5-transcribe";
 const MODELO_RESUMEN = Deno.env.get("GEMINI_MODEL_RESUMEN") ?? "gemini-3.5-flash";
@@ -62,36 +74,60 @@ async function conReintentos<T>(operacion: () => Promise<T>, intentos = 3): Prom
   }
 }
 
-async function transcribir(audio: Blob): Promise<string> {
+type Transcripcion = { texto: string; fragmentos: Fragmento[] };
+
+async function transcribir(audio: Blob): Promise<Transcripcion> {
   const subido = await gemini.files.upload({
     file: audio,
     config: { mimeType: audio.type || "audio/mpeg" },
   });
-  try {
-    const respuesta = await conReintentos(() =>
+  const pedir = (transcription_config: Record<string, unknown>) =>
+    conReintentos(() =>
       gemini.interactions.create({
         model: MODELO_TRANSCRIPCION,
         input: [{ type: "audio", uri: subido.uri, mime_type: subido.mimeType }],
-        generation_config: { transcription_config: { language_codes: ["es-ES"], mode: "smart" } },
+        generation_config: { transcription_config },
       })
     );
-    return respuesta.output_text ?? "";
+  try {
+    // UT 1402: con el tiempo de cada palabra (solo existe en modo «verbatim», no en «smart»)
+    try {
+      const respuesta = await pedir({
+        language_codes: ["es-ES"],
+        mode: { type: "verbatim", timestamp_granularities: ["word"] },
+      });
+      const texto = respuesta.output_text ?? "";
+      const fragmentos = agruparEnFragmentos(extraerPalabras(respuesta));
+      if (texto.trim()) return { texto, fragmentos };
+    } catch (e) {
+      console.warn("procesar-feedback: transcripción con tiempos no disponible, se usa la de siempre:", e);
+    }
+    // Como antes de la UT 1402: sin tiempos, el resumen sale sin momentos
+    const respuesta = await pedir({ language_codes: ["es-ES"], mode: "smart" });
+    return { texto: respuesta.output_text ?? "", fragmentos: [] };
   } finally {
     // El audio no debe quedarse en los servidores de Gemini
     if (subido.name) await gemini.files.delete({ name: subido.name }).catch(() => {});
   }
 }
 
-async function resumir(transcripcion: string) {
+const INSTRUCCIONES_RESUMEN =
+  "Eres un asistente que resume la nota de voz que una terapeuta deja a la familia de un niño. " +
+  "Usa SOLO lo que dice la transcripción. No añadas consejos, diagnósticos ni datos que no aparezcan. " +
+  "Escribe en español, con frases cortas y claras para la familia.";
+
+const APARTADOS =
+  "Apartados:\n" +
+  "- punto_fuerte: lo que ha ido bien.\n" +
+  "- a_mejorar: lo que la terapeuta pide mejorar.\n" +
+  "- foco_semana: el objetivo o la práctica para la próxima semana.\n\n";
+
+// Sin tiempos: tres textos, como antes de la UT 1402
+async function resumirSinMomentos(transcripcion: string) {
   const prompt =
-    "Eres un asistente que resume la nota de voz que una terapeuta deja a la familia de un niño. " +
-    "Usa SOLO lo que dice la transcripción. No añadas consejos, diagnósticos ni datos que no aparezcan. " +
-    "Escribe en español, con frases cortas y claras para la familia. " +
+    INSTRUCCIONES_RESUMEN + " " +
     `Si un apartado no se menciona en la nota, escribe exactamente «${SIN_INDICACIONES}».\n\n` +
-    "Apartados:\n" +
-    "- punto_fuerte: lo que ha ido bien.\n" +
-    "- a_mejorar: lo que la terapeuta pide mejorar.\n" +
-    "- foco_semana: el objetivo o la práctica para la próxima semana.\n\n" +
+    APARTADOS +
     `Transcripción:\n${transcripcion}`;
 
   const respuesta = await conReintentos(() =>
@@ -123,6 +159,48 @@ async function resumir(transcripcion: string) {
     foco_semana: limpio(bruto.foco_semana),
   };
 }
+
+// UT 1402: cada frase del resumen indica el número del fragmento de la transcripción del que sale;
+// luego ese número se cambia por el segundo real (momentos.ts), así la IA no tiene que calcular tiempos
+async function resumirConMomentos(fragmentos: Fragmento[]) {
+  const frase = {
+    type: Type.OBJECT,
+    properties: { texto: { type: Type.STRING }, fragmento: { type: Type.INTEGER } },
+    required: ["texto", "fragmento"],
+  };
+  const prompt =
+    INSTRUCCIONES_RESUMEN + "\n" +
+    "La transcripción está dividida en fragmentos numerados: [número · minuto] texto.\n" +
+    "Cada apartado es una lista de frases. Cada frase resume UNA sola idea y lleva en «fragmento» " +
+    "el número del fragmento donde la terapeuta la dice. Si un apartado no se menciona, deja su lista vacía.\n\n" +
+    APARTADOS +
+    `Transcripción:\n${transcripcionConMarcas(fragmentos)}`;
+
+  const respuesta = await conReintentos(() =>
+    gemini.models.generateContent({
+      model: MODELO_RESUMEN,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            punto_fuerte: { type: Type.ARRAY, items: frase },
+            a_mejorar: { type: Type.ARRAY, items: frase },
+            foco_semana: { type: Type.ARRAY, items: frase },
+          },
+          required: ["punto_fuerte", "a_mejorar", "foco_semana"],
+        },
+      },
+    })
+  );
+
+  const bruto = JSON.parse(respuesta.text ?? "{}");
+  return resumenDesdeFrases(frasesConSegundo(bruto, fragmentos, SIN_INDICACIONES), SIN_INDICACIONES);
+}
+
+const resumir = (transcripcion: string, fragmentos: Fragmento[]) =>
+  fragmentos.length ? resumirConMomentos(fragmentos) : resumirSinMomentos(transcripcion);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -157,6 +235,7 @@ Deno.serve(async (req) => {
 
     // Si ya hay transcripción (un intento anterior falló en el resumen) no se vuelve a transcribir
     let transcripcion: string = fila.transcripcion ?? "";
+    let fragmentos: Fragmento[] = []; // sin transcripción nueva no hay tiempos: el resumen sale sin momentos
     if (!transcripcion) {
       const { data: audio, error: errorAudio } = await supabase.storage
         .from(BUCKET)
@@ -166,13 +245,13 @@ Deno.serve(async (req) => {
       }
       if (audio.size > MAX_BYTES) return json({ error: "El audio es demasiado grande (máx. 10 MB)" }, 413);
 
-      transcripcion = await transcribir(audio);
+      ({ texto: transcripcion, fragmentos } = await transcribir(audio));
       if (!transcripcion.trim()) return json({ error: "La transcripción ha salido vacía" }, 422);
       // Se guarda enseguida: si falla el resumen, la transcripción no se pierde
       await guardar({ transcripcion });
     }
 
-    const resumen_estructurado = await resumir(transcripcion);
+    const resumen_estructurado = await resumir(transcripcion, fragmentos);
     await guardar({ resumen_estructurado });
 
     return json({ transcripcion, resumen_estructurado });
