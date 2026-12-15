@@ -28,8 +28,9 @@ interface PropsChat {
 }
 
 // UT 1095 · Conversación entre la familia y su terapeuta, con los mensajes nuevos en tiempo real.
-// Estilo KAIRÓS: los mensajes propios a la derecha (azul), los recibidos a la izquierda (gris claro) y, abajo,
-// el campo y el botón verde redondo de enviar (Figma: «Comentarios» de la práctica).
+// Estilo KAIRÓS: los mensajes propios a la derecha y los recibidos a la izquierda, cada uno con el color de quien
+// lo escribe, igual que en el resto de la app (familia en amarillo, terapeuta en azul). Abajo, el campo y el botón
+// verde redondo de enviar (Figma: «Comentarios» de la práctica).
 export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario, soloLectura = false }: PropsChat) => {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -100,7 +101,11 @@ export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario,
               <View
                 key={m.id}
                 testID={propio ? 'mensaje-propio' : 'mensaje-recibido'}
-                style={[styles.burbuja, propio ? styles.propio : styles.recibido]}
+                style={[
+                  styles.burbuja,
+                  propio ? styles.propio : styles.recibido,
+                  m.enviado_por === 'paciente' ? styles.deFamilia : styles.deTerapeuta,
+                ]}
               >
                 <View style={styles.cabeceraMensaje}>
                   <Text style={textos.cuerpoSemibold}>{propio ? 'Tú' : nombreOtro}</Text>
@@ -156,11 +161,14 @@ const styles = StyleSheet.create({
   vacio: { color: colores.grisOscuro },
   lista: { gap: 12 },
   burbuja: { maxWidth: '80%', gap: 6, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16 },
-  propio: { alignSelf: 'flex-end', backgroundColor: colores.azul, borderBottomRightRadius: 4 },
-  recibido: { alignSelf: 'flex-start', backgroundColor: colores.fondo, borderBottomLeftRadius: 4 },
+  propio: { alignSelf: 'flex-end', borderBottomRightRadius: 4 },
+  recibido: { alignSelf: 'flex-start', borderBottomLeftRadius: 4 },
+  // Color de cada parte, el mismo en los dos lados de la conversación
+  deFamilia: { backgroundColor: colores.amarilloSuave },
+  deTerapeuta: { backgroundColor: colores.azul },
   cabeceraMensaje: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' },
   hora: { color: colores.textoSecundario },
-  error: { color: '#B71C1C' },
+  error: { color: colores.rojo },
   aviso: { color: colores.grisOscuro },
   // Campo y botón de enviar (Figma: entrada de 52 px y círculo verde con la flecha)
   escribir: { flexDirection: 'row', alignItems: 'flex-end', gap: 16 },

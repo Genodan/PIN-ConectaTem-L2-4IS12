@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import MensajesFamiliaScreen from '../src/app/familia/mensajes';
 import MensajesTerapeutaScreen from '../src/app/terapeuta/mensajes';
 import type { Mensaje } from '../src/services/mensajesService';
+import { colores } from '../src/tema/kairos';
 
 // Pruebas de aceptación de la UT 1095 «Sistema de mensajería» (Worki).
 // La base de datos y el tiempo real se simulan: no se tocan datos reales.
@@ -106,6 +107,14 @@ describe('UT 1095 · La familia escribe a su terapeuta', () => {
     expect(within(recibido).getByText('Terapeuta actual')).toBeOnTheScreen();
   });
 
+  it('cada mensaje lleva el color de quien lo escribe: la familia en amarillo y la terapeuta en azul', async () => {
+    mockMensajes = [mensajeDe('paciente', 'Hoy ha salido genial'), mensajeDe('terapeuta', '¡Qué bien!')];
+    await render(<MensajesFamiliaScreen />);
+
+    expect(await screen.findByTestId('mensaje-propio')).toHaveStyle({ backgroundColor: colores.amarilloSuave });
+    expect(screen.getByTestId('mensaje-recibido')).toHaveStyle({ backgroundColor: colores.azul });
+  });
+
   it('la conversación con una terapeuta anterior se puede leer pero no escribir', async () => {
     mockMensajes = [mensajeDe('terapeuta', 'Mensaje de la terapeuta anterior', 'terapeuta-anterior')];
     await render(<MensajesFamiliaScreen />);
@@ -158,6 +167,8 @@ describe('UT 1095 · La terapeuta escribe a una familia', () => {
     });
     const propio = await screen.findByTestId('mensaje-propio');
     expect(within(propio).getByText('Hola, recordad usar un juguete llamativo hoy.')).toBeOnTheScreen();
+    // La terapeuta también ve sus mensajes en azul (el color de la terapeuta en toda la app)
+    expect(propio).toHaveStyle({ backgroundColor: colores.azul });
     // Los mensajes de otro paciente no se mezclan
     expect(screen.queryByText('Mensaje de la familia 2')).toBeNull();
   });

@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image, ImageSource } from 'expo-image';
 import { colores, fuentes, textos } from '../../tema/kairos';
 import { ZONA_TACTIL_MINIMA, useEsMovil } from '../../hooks/useEsMovil';
 import { CabeceraSeccion, ResumenIndicadores, avatarDe } from './BloquesInicioTerapeuta';
 import { Aviso, BotonPrincipal, BotonSecundario, CampoTexto, MensajesNuevos } from './Comunes';
+import { PATRONES_VECTOR } from './BloquesInicioFamilia';
 import { patronDeModulo } from '../../services/inicioTerapeutaService';
 import { colorBaseDePatron, patronDeModuloOAzar } from '../../services/inicioFamiliaService';
 import {
@@ -554,6 +555,13 @@ const NotaFicha = ({ nota, conBorde }: { nota: NotaDelPaciente; conBorde: boolea
   </View>
 );
 
+const FLECHA_VERDE: ImageSource = require('../../../assets/kairos/flecha-modulo.svg');
+const FLECHA_NEGRA: ImageSource = require('../../../assets/kairos/flecha-modulo-hover.svg');
+// Lo que baja la tarjeta interior para dejar ver el patrón (el mismo que en «Mis módulos» de la familia)
+const ALTURA_PATRON_HOVER = 58;
+
+// Tarjeta de módulo con la misma animación que «Mis módulos» de la familia: al pasar el ratón la tarjeta baja,
+// el patrón del módulo emerge por arriba y la flecha pasa a negra. En el móvil, sin ratón, el patrón se ve siempre.
 const TarjetaModulo = ({
   modulo,
   asignado,
@@ -566,30 +574,74 @@ const TarjetaModulo = ({
   cambiando: boolean;
   soloLectura: boolean;
   onPress: () => void;
-}) => (
-  <View style={[estilos.modulo, asignado && estilos.moduloAsignado]} testID="tarjeta-modulo">
-    <View style={estilos.cabeceraModulo}>
-      <Text style={textos.tituloSeccion}>{modulo.titulo}</Text>
-      {asignado ? <Text style={textos.cuerpoSemibold}>Asignado</Text> : null}
-    </View>
-    <View style={estilos.pieModulo}>
-      <Text style={estilos.subtituloModulo} numberOfLines={3}>
-        {subtituloDeModulo(patronDeModulo(modulo.titulo), modulo.objetivo)}
-      </Text>
-      {soloLectura ? null : cambiando ? (
-        <ActivityIndicator color={colores.verde} style={estilos.flechaModulo} />
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={asignado ? `Quitar el módulo «${modulo.titulo}»` : `Asignar el módulo «${modulo.titulo}»`}
-          onPress={onPress}
-        >
-          <Image source={require('../../../assets/kairos/flecha-modulo.svg')} style={estilos.flechaModulo} contentFit="contain" />
-        </Pressable>
-      )}
-    </View>
-  </View>
-);
+}) => {
+  const esMovil = useEsMovil();
+  const [encima, setEncima] = useState(false);
+  const animHover = useRef(new Animated.Value(esMovil ? 1 : 0)).current;
+  const patron = useMemo(() => patronDeModuloOAzar(modulo.id, modulo.titulo), [modulo.id, modulo.titulo]);
+
+  const primerRenderRef = useRef(true);
+  useEffect(() => {
+    if (esMovil) {
+      animHover.setValue(1);
+      return;
+    }
+    if (primerRenderRef.current) {
+      primerRenderRef.current = false;
+      return;
+    }
+    const animacion = Animated.timing(animHover, {
+      toValue: encima ? 1 : 0,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animacion.start();
+    return () => animacion.stop();
+  }, [encima, esMovil, animHover]);
+
+  const desplazamientoSuperior = animHover.interpolate({ inputRange: [0, 1], outputRange: [0, ALTURA_PATRON_HOVER] });
+  const escalaPatron = animHover.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] });
+  const fondo = asignado ? estilos.moduloAsignado : null;
+
+  return (
+    // Solo detecta el ratón: el único botón es la flecha (así no hay un botón dentro de otro)
+    <Pressable
+      focusable={false}
+      onHoverIn={() => setEncima(true)}
+      onHoverOut={() => setEncima(false)}
+      style={[estilos.modulo, fondo]}
+      testID="tarjeta-modulo"
+    >
+      <Animated.View pointerEvents="none" style={[estilos.capaPatronModulo, { opacity: animHover, transform: [{ scale: escalaPatron }] }]}>
+        <Image source={PATRONES_VECTOR[patron]} style={StyleSheet.absoluteFill} contentFit="cover" />
+      </Animated.View>
+
+      <Animated.View style={[estilos.contenidoModulo, fondo, { top: desplazamientoSuperior }]}>
+        <View style={estilos.cabeceraModulo}>
+          <Text style={textos.tituloSeccion} numberOfLines={2}>{modulo.titulo}</Text>
+          {asignado ? <Text style={textos.cuerpoSemibold}>Asignado</Text> : null}
+        </View>
+        <View style={estilos.pieModulo}>
+          <Text style={estilos.subtituloModulo} numberOfLines={3}>
+            {subtituloDeModulo(patronDeModulo(modulo.titulo), modulo.objetivo)}
+          </Text>
+          {soloLectura ? null : cambiando ? (
+            <ActivityIndicator color={colores.verde} style={estilos.flechaModulo} />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={asignado ? `Quitar el módulo «${modulo.titulo}»` : `Asignar el módulo «${modulo.titulo}»`}
+              onPress={onPress}
+            >
+              <Image source={encima ? FLECHA_NEGRA : FLECHA_VERDE} style={estilos.flechaModulo} contentFit="contain" />
+            </Pressable>
+          )}
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+};
 
 const estilos = StyleSheet.create({
   flex: { flex: 1 },
@@ -819,8 +871,19 @@ const estilos = StyleSheet.create({
   ayudaAsignar: { ...textos.micro, color: colores.textoSecundario },
   areaInstrucciones: { minHeight: 84, textAlignVertical: 'top' },
   carrusel: { gap: 16, paddingBottom: 12 },
-  modulo: { width: 306, height: 246, padding: 24, borderRadius: 24, justifyContent: 'space-between', backgroundColor: colores.fondo },
+  modulo: { width: 306, height: 246, borderRadius: 24, overflow: 'hidden', backgroundColor: colores.fondo },
   moduloAsignado: { backgroundColor: colores.amarilloSuave },
+  capaPatronModulo: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
+  contenidoModulo: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: 24,
+    borderRadius: 24,
+    justifyContent: 'space-between',
+    backgroundColor: colores.fondo,
+  },
   cabeceraModulo: { gap: 8 },
   pieModulo: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   subtituloModulo: { ...textos.cuerpo, color: colores.negro, width: 169 },

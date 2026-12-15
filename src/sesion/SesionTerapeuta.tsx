@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { supabase } from '../utils/supabase';
+import { USUARIOS_DEMO, elegirPorDefecto } from './usuariosDemo';
 
 // «Login» simulado de la terapeuta (el mismo selector «¿Quién eres?» de siempre), compartido entre las
 // pestañas de la nueva interfaz (Inicio, Pacientes, Prácticas, Evidencias). Se sustituirá por el login real.
@@ -35,8 +36,8 @@ export const SesionTerapeutaProvider = ({ children }: { children: React.ReactNod
       if (!error && data) {
         const lista = data as TerapeutaSimulada[];
         setTerapeutas(lista);
-        // Si hay terapeutas, se elige la primera por defecto (como antes)
-        setTerapeutaActual((actual) => actual ?? lista[0]?.id ?? null);
+        // Por defecto, la terapeuta del falso login (src/sesion/usuariosDemo.ts)
+        setTerapeutaActual((actual) => actual ?? elegirPorDefecto(lista, USUARIOS_DEMO.terapeuta));
       }
       setCargando(false);
     })();

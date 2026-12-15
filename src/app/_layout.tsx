@@ -16,7 +16,7 @@ export default function RootLayout() {
     <SesionTerapeutaProvider>
       <SesionFamiliaProvider>
         <Stack screenOptions={{ headerTitleAlign: 'center' }}>
-          <Stack.Screen name="index" options={{ title: 'ConecTEM' }} />
+          <Stack.Screen name="index" options={{ title: 'KAIRÓS', headerShown: false }} />
           {/* Nueva interfaz de la familia (KAIRÓS): cabecera y barra de navegación propias */}
           <Stack.Screen name="familia/index" options={{ title: 'Inicio', headerShown: false }} />
           <Stack.Screen name="familia/tareas" options={{ title: 'Mis tareas', headerShown: false }} />

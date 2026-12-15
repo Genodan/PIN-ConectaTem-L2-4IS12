@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { obtenerTodosLosPacientes } from '../services/tareasService';
+import { USUARIOS_DEMO, elegirPorDefecto } from './usuariosDemo';
 
 // «Login» simulado de la familia (el mismo selector «¿Qué familia eres?» de siempre), compartido entre
 // las pestañas de la nueva interfaz (Inicio, Mis tareas, Mi terapeuta). Se sustituirá por el login real.
@@ -33,7 +34,8 @@ export const SesionFamiliaProvider = ({ children }: { children: React.ReactNode 
       setPacientes(lista);
       setPacienteActual((actual) => {
         if (actual && lista.some((p) => p.id === actual)) return actual;
-        return lista[0]?.id ?? null;
+        // Por defecto, la familia del falso login (src/sesion/usuariosDemo.ts)
+        return elegirPorDefecto(lista, USUARIOS_DEMO.familia);
       });
     } catch {
       // Si falla la carga inicial, dejamos la lista vacía sin bloquear la navegación

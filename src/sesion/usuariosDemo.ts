@@ -1,0 +1,10 @@
+// Falso login para la demo (vídeo de presentación): cada perfil entra siempre con el mismo usuario.
+// Se sustituirá por el login real (UT 1092). Para cambiarlos, basta con poner aquí otros ids de Supabase.
+export const USUARIOS_DEMO = {
+  familia: '30000000-0000-0000-0000-000000000005', // paciente Daniel (familia de Laura Ibáñez)
+  terapeuta: '10000000-0000-0000-0000-000000000002', // Javier Ortega
+};
+
+// Al cargar la lista, se elige el usuario de la demo; si no estuviera en la base de datos, el primero (como antes)
+export const elegirPorDefecto = <T extends { id: string }>(lista: T[], idDemo: string): string | null =>
+  lista.find((u) => u.id === idDemo)?.id ?? lista[0]?.id ?? null;
