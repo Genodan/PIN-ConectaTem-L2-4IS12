@@ -87,10 +87,12 @@ const conFeedbackNuevo = (extra: Partial<PracticaFamilia> = {}): PracticaFamilia
   ...extra,
 });
 
-const abrirLista = async (practicas: PracticaFamilia[]) => {
+const abrirLista = async (practicas: PracticaFamilia[], pestana?: 'enviadas' | 'feedback') => {
   obtenerPracticasDelPaciente.mockResolvedValue(practicas);
   await render(<MisTareasFamilia />);
-  await screen.findByText('Prácticas de Paciente');
+  await screen.findByTestId('lista-mis-tareas');
+  // Las prácticas con feedback están en su propia pestaña
+  if (pestana) await fireEvent.press(screen.getByTestId(`pestana-tareas-${pestana}`));
 };
 const tarjetaDe = (titulo: string) => screen.getAllByTestId('tarjeta-practica').find((t) => within(t).queryByText(titulo))!;
 
@@ -119,7 +121,7 @@ describe('UT 1139 · Familia: tareas nuevas en «Mis tareas»', () => {
     await waitFor(() => expect(marcarPracticaVistaPorLaFamilia).toHaveBeenCalledWith('nueva'));
 
     await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
-    await screen.findByText('Prácticas de Paciente');
+    await screen.findByTestId('lista-mis-tareas');
     expect(screen.queryByText('Tarea nueva')).toBeNull();
   });
 
@@ -140,7 +142,7 @@ describe('UT 1139 · Familia: tareas nuevas en «Mis tareas»', () => {
     expect(await screen.findByTestId('detalle-practica')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
-    await screen.findByText('Prácticas de Paciente');
+    await screen.findByTestId('lista-mis-tareas');
     expect(screen.getByText('Tarea nueva')).toBeOnTheScreen();
   });
 });
@@ -152,14 +154,14 @@ describe('UT 1139 · Familia: feedback nuevo', () => {
       modulos: modulo('El Espejo'),
       visto_por_familia_en: '2026-11-18T10:00:00Z', // posterior al feedback
     });
-    await abrirLista([conFeedbackNuevo(), yaVisto]);
+    await abrirLista([conFeedbackNuevo(), yaVisto], 'feedback');
 
     expect(within(tarjetaDe('Intención Comunicativa')).getByText('Feedback nuevo')).toBeOnTheScreen();
     expect(within(tarjetaDe('El Espejo')).queryByText('Feedback nuevo')).toBeNull();
   });
 
   it('al abrirlo se guarda como visto, pero su pestaña «Feedback» lleva el punto mientras está abierto', async () => {
-    await abrirLista([conFeedbackNuevo()]);
+    await abrirLista([conFeedbackNuevo()], 'feedback');
 
     await fireEvent.press(within(tarjetaDe('Intención Comunicativa')).getByText('Intención Comunicativa'));
 
@@ -172,12 +174,12 @@ describe('UT 1139 · Familia: feedback nuevo', () => {
   });
 
   it('al volver a abrir la práctica más tarde ya no hay feedback nuevo, ni en la lista ni en la pestaña', async () => {
-    await abrirLista([conFeedbackNuevo()]);
+    await abrirLista([conFeedbackNuevo()], 'feedback');
     await fireEvent.press(within(tarjetaDe('Intención Comunicativa')).getByText('Intención Comunicativa'));
     await waitFor(() => expect(marcarPracticaVistaPorLaFamilia).toHaveBeenCalled());
 
     await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
-    await screen.findByText('Prácticas de Paciente');
+    await screen.findByTestId('lista-mis-tareas');
     expect(screen.queryByText('Feedback nuevo')).toBeNull();
 
     await fireEvent.press(within(tarjetaDe('Intención Comunicativa')).getByText('Intención Comunicativa'));
@@ -203,8 +205,8 @@ describe('UT 1139 · Familia: feedback nuevo', () => {
   });
 });
 
-describe('UT 1139 · Familia: contador por módulo', () => {
-  it('si un módulo tiene varias novedades muestra cuántas; con una sola solo se señala la tarjeta', async () => {
+describe('UT 1139 · Familia: novedades en las pestañas', () => {
+  it('la pestaña con tareas nuevas lleva un punto de novedad; las que no tienen novedades, no', async () => {
     const mismoModulo = modulo('Manos a la Obra', 'm-comun');
     await abrirLista([
       tareaNueva({ id: 'a', modulos: mismoModulo }),
@@ -212,13 +214,21 @@ describe('UT 1139 · Familia: contador por módulo', () => {
       tareaVista({ id: 'c', modulos: modulo('El Espejo') }),
     ]);
 
-    expect(screen.getByTestId('novedades-modulo')).toHaveTextContent('2 nuevas');
-    expect(screen.getAllByTestId('novedades-modulo')).toHaveLength(1);
+    expect(screen.getByTestId('novedades-pestana-pendientes')).toBeOnTheScreen();
+    expect(screen.queryByTestId('novedades-pestana-feedback')).toBeNull();
+    expect(screen.getAllByText('Tarea nueva')).toHaveLength(2);
   });
 
-  it('un módulo con una sola novedad no lleva contador', async () => {
-    await abrirLista([tareaNueva(), tareaVista()]);
-    expect(screen.queryByTestId('novedades-modulo')).toBeNull();
+  it('un feedback nuevo pone el punto en «Con feedback»', async () => {
+    await abrirLista([conFeedbackNuevo(), tareaVista()]);
+    expect(screen.getByTestId('novedades-pestana-feedback')).toBeOnTheScreen();
+    expect(screen.queryByTestId('novedades-pestana-pendientes')).toBeNull();
+  });
+
+  it('sin novedades, ninguna pestaña lleva punto', async () => {
+    await abrirLista([tareaVista()]);
+    expect(screen.queryByTestId('novedades-pestana-pendientes')).toBeNull();
+    expect(screen.queryByTestId('novedades-pestana-feedback')).toBeNull();
   });
 });
 

@@ -38,8 +38,9 @@ describe('Feedback sin enviar en el panel de la familia', () => {
       { id: 'a', estado: 'completada', fecha_asignacion: '2026-11-01T10:00:00Z', fecha_envio: '2026-11-02T10:00:00Z', modulos: modulo, feedback: BORRADOR },
     ]);
     await render(<InicioFamilia />);
-    await screen.findByText('Prácticas de Paciente');
+    await screen.findByTestId('lista-mis-tareas');
 
+    await fireEvent.press(screen.getByTestId('pestana-tareas-enviadas'));
     await fireEvent.press(screen.getByText('Enviada'));
 
     expect(screen.getByText(/Práctica enviada/)).toBeOnTheScreen();
@@ -58,8 +59,9 @@ describe('Feedback sin enviar en el panel de la familia', () => {
         feedback: { ...BORRADOR, enviado_en: '2026-10-26T10:00:00Z', resumen_aprobado: true } },
     ]);
     await render(<InicioFamilia />);
-    await screen.findByText('Prácticas de Paciente');
+    await screen.findByTestId('lista-mis-tareas');
 
+    await fireEvent.press(screen.getByTestId('pestana-tareas-feedback'));
     await fireEvent.press(screen.getByText('Con feedback'));
 
     // UT 1764: el feedback está en la pestaña «Feedback», marcada como nueva hasta que se abre

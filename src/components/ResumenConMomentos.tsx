@@ -36,8 +36,8 @@ export const FrasesConMomento = ({
           style={({ pressed }) => [estilos.filaFamilia, pressed && estilos.pulsada]}
         >
           {segundo !== null ? (
-            <View style={estilos.momentoFamilia}>
-              <Text style={estilos.textoMomentoFamilia}>
+            <View style={[estilos.momentoFamilia, !sePuedeEscuchar && estilos.momentoSinAudio]}>
+              <Text style={[estilos.textoMomentoFamilia, !sePuedeEscuchar && estilos.textoSinAudio]}>
                 {sePuedeEscuchar ? '▶ ' : ''}
                 {formatearMomento(segundo)}
               </Text>
@@ -187,22 +187,24 @@ export const ResumenEditableConMomentos = ({
 
 const estilos = StyleSheet.create({
   flex: { flex: 1 },
-  // Familia (dentro del recuadro «Resumen estructurado»)
-  listaFamilia: { gap: 2, marginTop: 2, marginBottom: 6 },
-  filaFamilia: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingVertical: 4, borderRadius: 6 },
-  pulsada: { backgroundColor: '#d6e4ff' },
+  // Familia (dentro del resumen amarillo): la misma pastilla negra del minuto que ve la terapeuta
+  listaFamilia: { gap: 8 },
+  filaFamilia: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, borderRadius: 8 },
+  pulsada: { opacity: 0.7 },
   momentoFamilia: {
-    minWidth: 58,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#91d5ff',
+    minWidth: 72,
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderRadius: 999,
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.negro,
   },
-  textoMomentoFamilia: { color: '#0050b3', fontSize: 12, fontWeight: 'bold' },
-  fraseFamilia: { flex: 1, fontSize: 14, color: '#333', lineHeight: 20 },
+  textoMomentoFamilia: { fontFamily: fuentes.bold, fontSize: 14, color: colores.blanco },
+  // Sin nota de voz cargada no se puede pulsar: pastilla blanca
+  momentoSinAudio: { backgroundColor: colores.blanco },
+  textoSinAudio: { color: colores.texto },
+  fraseFamilia: { ...textos.cuerpo, flex: 1, lineHeight: 20 },
   // Terapeuta (panel «Asistente de IA»)
   ayuda: { color: colores.texto },
   apartado: { gap: 8 },

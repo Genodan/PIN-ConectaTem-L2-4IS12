@@ -46,12 +46,12 @@ const PRACTICAS = [
 
 // Títulos de módulo de las tarjetas, en el orden en que aparecen en pantalla
 const titulosEnOrden = () =>
-  screen.getAllByTestId('tarjeta-practica').map((tarjeta) => within(tarjeta).getAllByText(/./)[0].props.children as string);
+  screen.getAllByTestId('tarjeta-practica').map((tarjeta) => within(tarjeta).getByTestId('titulo-tarjeta-practica').props.children as string);
 
 const abrirHistorial = async (practicas: PracticaFamilia[]) => {
   obtenerPracticasDelPaciente.mockResolvedValue(practicas);
   await render(<InicioFamilia />);
-  await screen.findByText('Prácticas de Paciente');
+  await screen.findByTestId('lista-mis-tareas');
   await fireEvent.press(screen.getByText('Historial'));
 };
 
@@ -82,20 +82,19 @@ describe('UT 1138 · Historial en el panel de la familia', () => {
     enviarPractica.mockReset();
   });
 
-  it('al pulsar «Historial» aparecen todas las prácticas en una lista cronológica, y «Ver por módulos» vuelve al panel', async () => {
+  it('al pulsar «Historial» aparecen todas las prácticas en una lista cronológica, y las demás pestañas las separan por estado', async () => {
     obtenerPracticasDelPaciente.mockResolvedValue(PRACTICAS);
     await render(<InicioFamilia />);
-    await screen.findByText('Prácticas de Paciente');
-    // Antes del historial, las prácticas salen agrupadas por módulo
-    expect(screen.getByText('Módulo: El Espejo (1 práctica)')).toBeOnTheScreen();
+    await screen.findByTestId('lista-mis-tareas');
+    // Antes del historial se ve la pestaña «Pendientes»: solo la práctica pendiente
+    expect(titulosEnOrden()).toEqual(['Manos a la Obra']);
 
     await fireEvent.press(screen.getByText('Historial'));
 
     expect(titulosEnOrden()).toEqual(['Manos a la Obra', 'El Espejo', 'Intención Comunicativa']);
-    expect(screen.queryByText('Módulo: El Espejo (1 práctica)')).toBeNull();
 
-    await fireEvent.press(screen.getByText('Ver por módulos'));
-    expect(screen.getByText('Módulo: El Espejo (1 práctica)')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('pestana-tareas-pendientes'));
+    expect(titulosEnOrden()).toEqual(['Manos a la Obra']);
   });
 
   it('cada práctica muestra su estado: Pendiente, Enviada o Con feedback', async () => {
@@ -139,8 +138,8 @@ describe('UT 1138 · Historial en el panel de la familia', () => {
     await fireEvent.press(screen.getByText('Pendiente'));
 
     expect(screen.getByText('Objetivo de Manos a la Obra')).toBeOnTheScreen();
-    expect(screen.getByText('📁 Seleccionar archivo/vídeo')).toBeOnTheScreen();
-    expect(screen.getByText('🎥 Grabar')).toBeOnTheScreen();
+    expect(screen.getByText('Adjuntar archivo')).toBeOnTheScreen();
+    expect(screen.getByText('Grabar vídeo')).toBeOnTheScreen();
     expect(screen.getByText('Enviar evidencia')).toBeOnTheScreen();
   });
 

@@ -75,34 +75,50 @@ jest.mock('expo-image-picker', () => ({ requestCameraPermissionsAsync: jest.fn()
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 
 describe('UT 1141 · Panel principal de la familia', () => {
-  it('Marta ve las prácticas de Hugo agrupadas por módulo, con su estado, y la del feedback nuevo marcada', async () => {
-    // Pasos: Marta entra en el panel con «Hugo (Marta Sanchis)»
+  it('Marta ve las prácticas de Hugo separadas por estado en pestañas, y la del feedback nuevo marcada', async () => {
+    // Pasos: Marta entra en «Mis tareas» con «Hugo (Marta Sanchis)»
     await render(<InicioFamilia />);
-    expect(await screen.findByText('Prácticas de Hugo')).toBeOnTheScreen();
+    expect(await screen.findByTestId('lista-mis-tareas')).toBeOnTheScreen();
 
-    // Agrupadas por módulo
-    expect(screen.getByText('Módulo: Intención Comunicativa (2 prácticas)')).toBeOnTheScreen();
-    expect(screen.getByText('Módulo: El Espejo (1 práctica)')).toBeOnTheScreen();
+    // Una pestaña por estado, con cuántas prácticas hay en cada una
+    expect(screen.getByText('Pendientes · 1')).toBeOnTheScreen();
+    expect(screen.getByText('Enviadas · 1')).toBeOnTheScreen();
+    expect(screen.getByText('Con feedback · 1')).toBeOnTheScreen();
 
-    // Con su estado
+    // Cada pestaña muestra sus prácticas con su estado
     expect(screen.getByText('Pendiente')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('pestana-tareas-enviadas'));
     expect(screen.getByText('Enviada')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('pestana-tareas-feedback'));
     expect(screen.getByText('Con feedback')).toBeOnTheScreen();
 
-    // La del feedback nuevo aparece marcada en su módulo…
+    // La del feedback nuevo aparece marcada, y su pestaña lleva el punto de novedad
     expect(screen.getAllByText('Feedback nuevo')).toHaveLength(1);
-    // …y, arriba del todo, el feedback más reciente
-    const ultimo = screen.getByText('Feedback más reciente').parent?.parent;
-    expect(ultimo).toBeTruthy();
-    expect(within(ultimo!).getByText('El Espejo')).toBeOnTheScreen();
-    expect(within(ultimo!).getByText('Muy bien, Marta. Hugo ha imitado los dos gestos.')).toBeOnTheScreen();
+    expect(screen.getByTestId('novedades-pestana-feedback')).toBeOnTheScreen();
+
+    // Arriba, en pequeño, el último feedback con lo que ha escrito la terapeuta
+    const ultimo = screen.getByTestId('tarjeta-feedback-reciente');
+    expect(within(ultimo).getByText('El Espejo')).toBeOnTheScreen();
+    expect(within(ultimo).getByText('«Hugo imita bien; seguid con un gesto nuevo cada día.»')).toBeOnTheScreen();
+  });
+
+  it('la tarjeta del último feedback abre su práctica directamente en la pestaña «Feedback»', async () => {
+    await render(<InicioFamilia />);
+    await screen.findByTestId('lista-mis-tareas');
+
+    await fireEvent.press(screen.getByTestId('tarjeta-feedback-reciente'));
+
+    expect(screen.getByTestId('detalle-practica')).toBeOnTheScreen();
+    expect(screen.getByTestId('pestana-practica-feedback').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByText('Muy bien, Marta. Hugo ha imitado los dos gestos.')).toBeOnTheScreen();
   });
 
   it('al abrir una práctica con feedback, el feedback aparece en su pestaña «Feedback»', async () => {
     await render(<InicioFamilia />);
-    await screen.findByText('Prácticas de Hugo');
+    await screen.findByTestId('lista-mis-tareas');
 
-    // El primer «El Espejo» es el del feedback más reciente; el segundo, la práctica en su módulo
+    // El primer «El Espejo» es el del último feedback; el segundo, la práctica en la pestaña «Con feedback»
+    await fireEvent.press(screen.getByTestId('pestana-tareas-feedback'));
     const practicaEspejo = screen.getAllByText('El Espejo')[1];
     await fireEvent.press(practicaEspejo);
 

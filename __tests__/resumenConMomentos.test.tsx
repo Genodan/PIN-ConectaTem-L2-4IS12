@@ -63,7 +63,7 @@ describe('Familia · frases del resumen con su minuto (PA «Escuchar el momento 
 
   it('cada frase lleva su minuto; al pulsar una de «A mejorar», la nota de voz suena desde ese momento', async () => {
     await render(<FeedbackDePractica feedback={feedback({})} />);
-    await screen.findByText('Escuchar evaluación del terapeuta');
+    await screen.findByLabelText('Escuchar la nota de voz');
 
     expect(screen.getAllByTestId('frase-con-momento')).toHaveLength(3);
     expect(screen.getByText('▶ 0:42')).toBeOnTheScreen();
@@ -85,15 +85,59 @@ describe('Familia · frases del resumen con su minuto (PA «Escuchar el momento 
   it('un resumen anterior, sin momentos, se ve igual que antes', async () => {
     const { frases: _sinFrases, ...antiguo } = RESUMEN;
     await render(<FeedbackDePractica feedback={feedback({ resumen_estructurado: antiguo })} />);
-    await screen.findByText('Escuchar evaluación del terapeuta');
+    await screen.findByLabelText('Escuchar la nota de voz');
     expect(screen.queryAllByTestId('frase-con-momento')).toHaveLength(0);
     expect(screen.getByText(/Espera a que te mire antes de dárselo\./)).toBeOnTheScreen();
   });
 
   it('mientras la terapeuta no lo apruebe, la familia no ve las frases (UT 1353)', async () => {
     await render(<FeedbackDePractica feedback={feedback({ resumen_aprobado: false })} />);
-    await screen.findByText('Escuchar evaluación del terapeuta');
+    await screen.findByLabelText('Escuchar la nota de voz');
     expect(screen.queryAllByTestId('frase-con-momento')).toHaveLength(0);
+  });
+});
+
+describe('Familia · barra de la nota de voz (se puede arrastrar)', () => {
+  const nota = { transcripcion: 'Muy bien', resumen_aprobado: true, resumen_escrito: null, resumen_estructurado: null, audio_url: 'nota.wav' };
+  // La nota dura 1:30 (simulada); la barra mide 300 px
+  const abrirBarra = async () => {
+    await render(<FeedbackDePractica feedback={nota} />);
+    const barra = await screen.findByTestId('barra-nota-de-voz');
+    await fireEvent(barra, 'layout', { nativeEvent: { layout: { width: 300, height: 44, x: 0, y: 0 } } });
+    return barra;
+  };
+
+  it('la familia arrastra el círculo: mientras arrastra ve el minuto y, al soltar, la nota salta ahí', async () => {
+    const barra = await abrirBarra();
+
+    await fireEvent(barra, 'responderGrant', { nativeEvent: { locationX: 150 } });
+    expect(screen.getByText('0:45 / 1:30')).toBeOnTheScreen();
+    expect(mockReproductor.seekTo).not.toHaveBeenCalled();
+
+    await fireEvent(barra, 'responderMove', { nativeEvent: { locationX: 200 } });
+    expect(screen.getByText('1:00 / 1:30')).toBeOnTheScreen();
+
+    await fireEvent(barra, 'responderRelease', { nativeEvent: { locationX: 200 } });
+    expect(mockReproductor.seekTo).toHaveBeenCalledWith(60);
+  });
+
+  it('fuera de la barra no se pasa del principio ni del final', async () => {
+    const barra = await abrirBarra();
+    await fireEvent(barra, 'responderGrant', { nativeEvent: { locationX: 500 } });
+    await fireEvent(barra, 'responderRelease', { nativeEvent: { locationX: 500 } });
+    expect(mockReproductor.seekTo).toHaveBeenLastCalledWith(90);
+    await fireEvent(barra, 'responderGrant', { nativeEvent: { locationX: -20 } });
+    await fireEvent(barra, 'responderRelease', { nativeEvent: { locationX: -20 } });
+    expect(mockReproductor.seekTo).toHaveBeenLastCalledWith(0);
+  });
+
+  it('con el lector de pantalla se avanza y se retrocede de 5 en 5 segundos', async () => {
+    const barra = await abrirBarra();
+    expect(barra.props.accessibilityValue).toMatchObject({ min: 0, max: 90, now: 0 });
+    await fireEvent(barra, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(mockReproductor.seekTo).toHaveBeenLastCalledWith(5);
+    await fireEvent(barra, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(mockReproductor.seekTo).toHaveBeenLastCalledWith(0);
   });
 });
 

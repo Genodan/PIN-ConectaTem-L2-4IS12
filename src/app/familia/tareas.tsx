@@ -1,17 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ReproductorVideoGuia } from '../../components/ReproductorVideoGuia';
 import * as ExpoRouter from 'expo-router';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Platform, Modal } from 'react-native';
-import { BotonTactil } from '../../components/BotonTactil';
-import { Picker } from '@react-native-picker/picker';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Platform, Modal, Pressable } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { obtenerTodosLosPacientes, enviarPractica } from '../../services/tareasService';
 import {
   PracticaFamilia,
-  agruparPorModulo,
   esFeedbackNuevo,
-  esTareaNueva,
   tieneNovedad,
   obtenerPracticasDelPaciente,
   practicaConFeedbackMasReciente,
@@ -27,8 +23,17 @@ import { MarcaInsignias, RachaFamilia } from '../../components/RachaFamilia';
 import { calcularRacha, insigniasPorPractica } from '../../services/rachaService';
 import { PantallaFamilia } from '../../components/kairos/PantallaFamilia';
 import { DetallePractica, TonoEstado } from '../../components/kairos/DetallePractica';
-import { BotonPrincipal, BotonSecundario, CampoTexto } from '../../components/kairos/Comunes';
-import { colores, textos } from '../../tema/kairos';
+import { BarraFiltros, BotonPrincipal, BotonSecundario, CampoTexto, VentanaKairos } from '../../components/kairos/Comunes';
+import { AvisoUltimoDia } from '../../components/kairos/BloquesInicioFamilia';
+import {
+  PestanaTareas,
+  PestanasTareasFamilia,
+  TarjetaFeedbackReciente,
+  TarjetaPracticaFamilia,
+  filtrarPracticas,
+  pestanaDePractica,
+} from '../../components/kairos/ListaTareasFamilia';
+import { colores, fuentes, textos } from '../../tema/kairos';
 import { useSesionFamiliaOpcional } from '../../sesion/SesionFamilia';
 import { useEsMovil } from '../../hooks/useEsMovil';
 
@@ -64,11 +69,15 @@ export default function MisTareasFamilia() {
 
   const pacientes = sesion ? sesion.pacientes : pacientesLocal;
   const pacienteActual = sesion ? sesion.pacienteActual : pacienteLocal;
-  const setPacienteActual = sesion ? sesion.elegirPaciente : setPacienteLocal;
   const cargando = sesion ? sesion.cargando : cargandoLocal;
 
-  // UT 1138: el historial muestra todas las prácticas del paciente en una sola lista cronológica
-  const [verHistorial, setVerHistorial] = useState(false);
+  // Pestaña de la lista: pendientes, enviadas, con feedback o el historial (UT 1138: todas, en orden cronológico)
+  const [pestana, setPestana] = useState<PestanaTareas>('pendientes');
+  const [busqueda, setBusqueda] = useState('');
+  // Desde «Mis módulos» del inicio se llega con ?moduloId=…: la lista muestra solo ese módulo hasta quitar el filtro
+  const [filtroModulo, setFiltroModulo] = useState<string | null>(params.moduloId ?? null);
+  // Desde la tarjeta «Último feedback» la práctica se abre en su pestaña «Feedback»
+  const [abrirEnFeedback, setAbrirEnFeedback] = useState(false);
   const [tareas, setTareas] = useState<PracticaFamilia[]>([]);
   const [tareaSeleccionada, setTareaSeleccionada] = useState<string | null>(null);
   // UT 1139: al abrir una práctica se marca como vista, pero su feedback sigue señalado como nuevo mientras
@@ -83,6 +92,8 @@ export default function MisTareasFamilia() {
   const [enviando, setEnviando] = useState(false);
   // Lo que la familia le cuenta a la terapeuta al enviar (opcional): lo ve en «La familia nos cuenta»
   const [comentarioFamilia, setComentarioFamilia] = useState('');
+  // Aviso dentro de la pestaña «Tarea» (en lugar de las alertas del navegador): vídeo adjuntado o algún error
+  const [avisoTarea, setAvisoTarea] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const [grabandoNativo, setGrabandoNativo] = useState(false);
 
   // Estados para grabación y modal de notificación
@@ -119,6 +130,20 @@ export default function MisTareasFamilia() {
       cargarTareas();
     }
   }, [pacienteActual]);
+
+  useEffect(() => {
+    setFiltroModulo(params.moduloId ?? null);
+  }, [params.moduloId]);
+
+  // Con el filtro de un módulo, se abre la primera pestaña que tenga prácticas de ese módulo
+  useEffect(() => {
+    if (!filtroModulo) return;
+    const delModulo = tareas.filter((t) => t.modulos?.id === filtroModulo);
+    if (delModulo.length === 0) return;
+    const orden: Exclude<PestanaTareas, 'historial'>[] = ['pendientes', 'enviadas', 'feedback'];
+    const primera = orden.find((clave) => delModulo.some((t) => pestanaDePractica(t) === clave));
+    if (primera) setPestana(primera);
+  }, [filtroModulo, tareas]);
 
   // Si venimos desde «Inicio» pulsando una tarea concreta, la abrimos automáticamente
   useEffect(() => {
@@ -178,6 +203,7 @@ export default function MisTareasFamilia() {
       if (!conservarAbierta) setTareaSeleccionada(null);
       setArchivoSeleccionado(null);
       setComentarioFamilia('');
+      setAvisoTarea(null);
     } catch (error: any) {
       mostrarAlerta('Error', error.message);
     }
@@ -198,9 +224,10 @@ export default function MisTareasFamilia() {
           name: file.name,
           tipo: 'archivo',
         });
+        setAvisoTarea(null);
       }
     } catch (error) {
-      mostrarAlerta('Error', 'No se pudo seleccionar el archivo.');
+      setAvisoTarea({ tipo: 'error', texto: 'No se pudo seleccionar el archivo. Inténtalo de nuevo.' });
     }
   };
 
@@ -287,10 +314,10 @@ export default function MisTareasFamilia() {
       }, 1000);
     } catch (error: any) {
       console.error('Error al iniciar cámara en web:', error);
-      mostrarAlerta(
-        'Permiso de cámara',
-        'No se pudo activar la cámara web. Asegúrate de permitir el acceso en el navegador.'
-      );
+      setAvisoTarea({
+        tipo: 'error',
+        texto: 'No se pudo activar la cámara. Asegúrate de permitir el acceso a la cámara en el navegador.',
+      });
       detenerGrabacionWeb(false);
     }
   };
@@ -316,10 +343,7 @@ export default function MisTareasFamilia() {
             tipo: 'grabacion',
           });
 
-          mostrarAlerta(
-            'Vídeo grabado',
-            `El vídeo "${nombreVideo}" ha quedado adjuntado. Ahora puedes subirlo pulsando "Enviar Práctica".`
-          );
+          setAvisoTarea({ tipo: 'ok', texto: 'Vídeo adjuntado. Ya puedes enviarlo con «Enviar evidencia».' });
         }
         chunksRef.current = [];
       };
@@ -344,10 +368,7 @@ export default function MisTareasFamilia() {
         const permisoCamara = await ImagePicker.requestCameraPermissionsAsync();
 
         if (!permisoCamara.granted) {
-          mostrarAlerta(
-            'Permiso requerido',
-            'Es necesario autorizar el acceso a la cámara para grabar el vídeo.'
-          );
+          setAvisoTarea({ tipo: 'error', texto: 'Es necesario autorizar el acceso a la cámara para grabar el vídeo.' });
           return;
         }
       }
@@ -375,13 +396,10 @@ export default function MisTareasFamilia() {
           tipo: 'grabacion',
         });
 
-        mostrarAlerta(
-          'Vídeo grabado',
-          `El vídeo "${nombreVideo}" ha quedado adjuntado. Puedes revisarlo o subirlo pulsando "Enviar Práctica".`
-        );
+        setAvisoTarea({ tipo: 'ok', texto: 'Vídeo adjuntado. Ya puedes enviarlo con «Enviar evidencia».' });
       }
     } catch (error) {
-      mostrarAlerta('Error', 'No se pudo activar la cámara o grabar el vídeo.');
+      setAvisoTarea({ tipo: 'error', texto: 'No se pudo activar la cámara o grabar el vídeo.' });
     } finally {
       setGrabandoNativo(false);
     }
@@ -390,12 +408,12 @@ export default function MisTareasFamilia() {
   const manejarEnvioVideo = async (tareaId: string) => {
     const tareaActual = tareas.find((t) => t.id === tareaId);
     if (tareaActual && estaTareaVencida(tareaActual)) {
-      mostrarAlerta('Plazo vencido', 'El plazo para realizar esta tarea ya ha pasado y no se puede enviar.');
+      setAvisoTarea({ tipo: 'error', texto: 'El plazo para realizar esta tarea ya ha pasado y no se puede enviar.' });
       return;
     }
 
     if (!archivoSeleccionado) {
-      mostrarAlerta('Aviso', 'Por favor, selecciona un archivo o graba un vídeo antes de enviar.');
+      setAvisoTarea({ tipo: 'error', texto: 'Adjunta un archivo o graba un vídeo antes de enviar.' });
       return;
     }
 
@@ -407,10 +425,10 @@ export default function MisTareasFamilia() {
       } else {
         await enviarPractica(tareaId, archivoSeleccionado.uri, comentarioFamilia);
       }
-      mostrarAlerta('¡Éxito!', `"${archivoSeleccionado.name}" enviado correctamente.`);
+      // Al recargar, la práctica pasa a «Enviada» y la pestaña muestra «¡Buen trabajo!»
       await cargarTareas({ conservarAbierta: true });
     } catch (error: any) {
-      mostrarAlerta('Error', error.message);
+      setAvisoTarea({ tipo: 'error', texto: error?.message || 'No se pudo enviar la práctica. Inténtalo de nuevo.' });
     } finally {
       setEnviando(false);
     }
@@ -418,8 +436,7 @@ export default function MisTareasFamilia() {
 
   const estaGrabando = grabandoNativo || grabandoEnWeb;
 
-  // UT 1141: prácticas agrupadas por módulo y, arriba del todo, el feedback más reciente
-  const grupos = agruparPorModulo(tareas);
+  // Lista de «Mis tareas» (interfaz KAIRÓS): pestañas por estado, buscador y filtro por módulo
   const masReciente = practicaConFeedbackMasReciente(tareas);
   const tareasUltimoDia = tareas.filter((t) => esUltimoDiaDePlazo(t));
   // UT 1449: racha semanal e insignias, calculadas con las mismas prácticas. Se ven en el historial,
@@ -428,92 +445,44 @@ export default function MisTareasFamilia() {
   const insigniasDePractica = insigniasPorPractica(racha);
   const nombreNino = pacientes.find((p) => p.id === pacienteActual)?.nombre_nino;
 
-  const abrirPractica = (id: string) => {
+  // «Tarea #N»: orden de encargo entre todas las prácticas del niño, de la más antigua a la más nueva
+  const numeroDe = new Map(
+    [...ordenarPorFechaAsignacion(tareas)].reverse().map((t, i) => [t.id, i + 1] as const),
+  );
+
+  const moduloFiltrado = filtroModulo ? tareas.find((t) => t.modulos?.id === filtroModulo)?.modulos ?? null : null;
+  const delModulo = moduloFiltrado ? tareas.filter((t) => t.modulos?.id === moduloFiltrado.id) : tareas;
+  const visibles = filtrarPracticas(delModulo, busqueda);
+  const dePestana = (clave: Exclude<PestanaTareas, 'historial'>) => visibles.filter((t) => pestanaDePractica(t) === clave);
+  const listas = {
+    // Las vencidas, que ya no se pueden hacer, al final de las pendientes
+    pendientes: ordenarPorFechaAsignacion(dePestana('pendientes')).sort(
+      (x, y) => Number(estaTareaVencida(x)) - Number(estaTareaVencida(y)),
+    ),
+    enviadas: ordenarPorFechaAsignacion(dePestana('enviadas')),
+    feedback: ordenarPorFechaAsignacion(dePestana('feedback')),
+    historial: ordenarPorFechaAsignacion(visibles),
+  };
+  const cuentas = { pendientes: listas.pendientes.length, enviadas: listas.enviadas.length, feedback: listas.feedback.length };
+  const conNovedades = {
+    pendientes: listas.pendientes.some(tieneNovedad),
+    feedback: listas.feedback.some(tieneNovedad),
+  };
+
+  const abrirPractica = (id: string, enFeedback = false) => {
     setTareaSeleccionada(id);
+    setAvisoTarea(null);
+    setAbrirEnFeedback(enFeedback);
     setArchivoSeleccionado(null);
     setComentarioFamilia('');
   };
 
   const volverALaLista = () => {
     setTareaSeleccionada(null);
+    setAvisoTarea(null);
+    setAbrirEnFeedback(false);
     setArchivoSeleccionado(null);
     setComentarioFamilia('');
-  };
-
-  // Tarjeta de una práctica en la lista (módulo, fecha y estado). Al pulsarla se abre la práctica entera.
-  // La usan la vista por módulos y el historial.
-  const tarjetaDePractica = (tarea: PracticaFamilia) => {
-    const tareaNueva = esTareaNueva(tarea);
-    const feedbackNuevo = esFeedbackNuevo(tarea);
-    const vencida = estaTareaVencida(tarea);
-    const ultimoDia = esUltimoDiaDePlazo(tarea);
-    const fechaLimiteTexto = formatearFechaLimite(tarea.fecha_limite);
-    const modulo = tarea.modulos;
-
-    return (
-      <View
-        key={tarea.id}
-        style={[
-          styles.tarjetaTarea,
-          (tareaNueva || feedbackNuevo || ultimoDia) && styles.tarjetaConNovedad,
-          vencida && styles.tarjetaVencida,
-        ]}
-        testID="tarjeta-practica"
-      >
-        <TouchableOpacity
-          style={styles.cabeceraTarea}
-          accessibilityRole="button"
-          onPress={() => abrirPractica(tarea.id)}
-        >
-          <Text style={styles.tituloModulo}>{modulo?.titulo || 'Módulo asignado'}</Text>
-          <View style={styles.badges}>
-            {ultimoDia && (
-              <Text testID="badge-ultimo-dia" style={styles.badgeUltimoDia}>
-                Último día
-              </Text>
-            )}
-            {tareaNueva && (
-              <Text testID="novedad-tarea-nueva" style={[styles.badgeNuevo, styles.badgeTareaNueva]}>
-                Tarea nueva
-              </Text>
-            )}
-            {feedbackNuevo && <Text style={styles.badgeNuevo}>Feedback nuevo</Text>}
-            <Text
-              style={[
-                styles.estadoBadge,
-                vencida && styles.estadoVencida,
-                tarea.estado === 'completada' && styles.estadoEnviada,
-                tarea.estado === 'evaluada' && styles.estadoConFeedback,
-              ]}
-            >
-              {vencida ? 'Plazo vencido' : textoEstado(tarea.estado)}
-            </Text>
-          </View>
-        </TouchableOpacity>
-        {tarea.fecha_asignacion && (
-          <Text style={styles.fechaPractica}>
-            Asignada el {new Date(tarea.fecha_asignacion).toLocaleDateString('es-ES')}
-          </Text>
-        )}
-        {fechaLimiteTexto ? (
-          <Text
-            style={
-              vencida
-                ? styles.fechaVencida
-                : ultimoDia
-                ? styles.fechaUltimoDia
-                : styles.fechaPractica
-            }
-          >
-            {vencida
-              ? `Plazo vencido el ${fechaLimiteTexto} (no se puede realizar)`
-              : ultimoDia
-              ? `⏰ Último día para realizarla: ${fechaLimiteTexto}`
-              : `Fecha límite: ${fechaLimiteTexto}`}
-          </Text>
-        ) : null}
-      </View>
-    );
   };
 
   // UT 1764: la práctica abierta, con la tarjeta del material y las pestañas «Tarea» y «Feedback»
@@ -551,19 +520,20 @@ export default function MisTareasFamilia() {
         textoEstado={vencida ? 'Plazo vencido' : textoEstado(tarea.estado)}
         tonoEstado={tono}
         feedbackNuevo={feedbackNuevo}
+        pestanaInicial={abrirEnFeedback ? 'feedback' : 'tarea'}
         onVolver={volverALaLista}
         material={
           <>
             <View style={styles.bloque}>
-              <Text style={styles.label}>Vídeo guía:</Text>
+              <Text style={styles.label}>Vídeo guía</Text>
               <ReproductorVideoGuia url={modulo?.video_guia_url} />
             </View>
             <View style={styles.bloque}>
-              <Text style={styles.label}>Objetivo:</Text>
+              <Text style={styles.label}>Objetivo</Text>
               <Text style={textos.cuerpo}>{modulo?.objetivo || 'Sin objetivo'}</Text>
             </View>
             <View style={styles.bloque}>
-              <Text style={styles.label}>Ideas de materiales:</Text>
+              <Text style={styles.label}>Ideas de materiales</Text>
               <Text style={textos.cuerpo}>{materialesTexto}</Text>
             </View>
             {/* UT 1406: las instrucciones de la terapeuta, con botón para escucharlas */}
@@ -584,9 +554,8 @@ export default function MisTareasFamilia() {
             <>
               {ultimoDia ? (
                 <View style={styles.avisoUltimoDiaCaja} testID="aviso-ultimo-dia-detalle">
-                  <Text style={styles.avisoUltimoDiaTexto}>
-                    {`⏰ Hoy es el último día para realizar esta tarea (${fechaLimiteTexto}).`}
-                  </Text>
+                  <Text style={textos.cuerpoSemibold}>Hoy es el último día para hacer esta tarea</Text>
+                  <Text style={textos.cuerpo}>{`La fecha límite es hoy, ${fechaLimiteTexto}. Envíala antes de que acabe el día.`}</Text>
                 </View>
               ) : null}
               <Text style={textos.tituloSeccion}>Comparte cómo ha ido</Text>
@@ -596,11 +565,10 @@ export default function MisTareasFamilia() {
                 <View style={styles.celdaBoton}>
                   <BotonSecundario
                     color={colores.verde}
-                    texto={`📁 ${
-                      archivoSeleccionado && archivoSeleccionado.tipo === 'archivo'
-                        ? 'Cambiar archivo'
-                        : 'Seleccionar archivo/vídeo'
-                    }`}
+                    testID="boton-adjuntar-archivo"
+                    texto={
+                      archivoSeleccionado && archivoSeleccionado.tipo === 'archivo' ? 'Cambiar archivo' : 'Adjuntar archivo'
+                    }
                     onPress={seleccionarArchivo}
                     desactivado={estaGrabando || enviando}
                   />
@@ -608,12 +576,13 @@ export default function MisTareasFamilia() {
                 <View style={styles.celdaBoton}>
                   <BotonSecundario
                     color={colores.verde}
+                    testID="boton-grabar-video"
                     texto={
                       estaGrabando
-                        ? '🎥 Grabando...'
+                        ? 'Grabando…'
                         : archivoSeleccionado && archivoSeleccionado.tipo === 'grabacion'
-                        ? '🎥 Grabar de nuevo'
-                        : '🎥 Grabar'
+                        ? 'Grabar de nuevo'
+                        : 'Grabar vídeo'
                     }
                     onPress={solicitarGrabarVideo}
                     desactivado={estaGrabando || enviando}
@@ -622,17 +591,26 @@ export default function MisTareasFamilia() {
               </View>
 
               {archivoSeleccionado ? (
-                <View style={styles.contenedorArchivoSeleccionado}>
-                  <Text style={styles.textoArchivoSeleccionado}>
-                    {archivoSeleccionado.tipo === 'grabacion' ? '🎥 Vídeo grabado: ' : '📁 Adjuntado: '}
-                    <Text style={{ fontWeight: 'bold' }}>{archivoSeleccionado.name}</Text>
+                <View style={styles.contenedorArchivoSeleccionado} testID="archivo-adjunto">
+                  <Text style={[textos.cuerpo, styles.flex]} numberOfLines={2}>
+                    {archivoSeleccionado.tipo === 'grabacion' ? 'Vídeo grabado: ' : 'Archivo adjunto: '}
+                    <Text style={textos.cuerpoSemibold}>{archivoSeleccionado.name}</Text>
                   </Text>
-                  <TouchableOpacity accessibilityRole="button" onPress={() => setArchivoSeleccionado(null)}>
-                    <Text style={styles.botonEliminarArchivo}>Quitar</Text>
-                  </TouchableOpacity>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Quitar el archivo adjunto"
+                    hitSlop={8}
+                    style={styles.botonQuitar}
+                    onPress={() => {
+                      setArchivoSeleccionado(null);
+                      setAvisoTarea(null);
+                    }}
+                  >
+                    <Text style={[textos.cuerpoSemibold, styles.textoQuitar]}>Quitar</Text>
+                  </Pressable>
                 </View>
               ) : (
-                <Text style={textos.micro}>Sin vídeo adjunto todavía</Text>
+                <Text style={[textos.micro, styles.textoAyuda]}>Sin vídeo adjunto todavía · Vídeo o foto de la práctica</Text>
               )}
 
               <CampoTexto
@@ -646,6 +624,16 @@ export default function MisTareasFamilia() {
                 editable={!enviando}
                 style={styles.campoComentario}
               />
+
+              {avisoTarea ? (
+                <View
+                  testID="aviso-tarea"
+                  accessibilityLiveRegion="polite"
+                  style={[styles.avisoTarea, avisoTarea.tipo === 'error' && styles.avisoTareaError]}
+                >
+                  <Text style={[textos.cuerpoSemibold, avisoTarea.tipo === 'error' && styles.textoAvisoError]}>{avisoTarea.texto}</Text>
+                </View>
+              ) : null}
 
               <BotonPrincipal
                 testID="boton-enviar-evidencia"
@@ -701,40 +689,29 @@ export default function MisTareasFamilia() {
   // Ventanas de la grabación: la notificación de activar la cámara y la vista en vivo (web)
   const ventanasDeGrabacion = (
     <>
-      {/* NOTIFICACIÓN / MODAL DE ACTIVACIÓN DE CÁMARA */}
-      <Modal
+      {/* Aviso antes de abrir la cámara */}
+      <VentanaKairos
         visible={modalNotificacionVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setModalNotificacionVisible(false)}
+        titulo="Activar la cámara"
+        subtitulo="Graba la práctica para tu terapeuta"
+        onCerrar={() => setModalNotificacionVisible(false)}
+        testID="ventana-activar-camara"
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalIcono}>📷</Text>
-            <Text style={styles.modalTitulo}>Activar Cámara</Text>
-            <Text style={styles.modalMensaje}>
-              Se va a activar la cámara para comenzar a grabar el vídeo de la tarea.
-            </Text>
-            <View style={styles.modalBotones}>
-              <TouchableOpacity
-                style={styles.botonModalCancelar}
-                onPress={() => setModalNotificacionVisible(false)}
-              >
-                <Text style={styles.textoModalCancelar}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.botonModalAceptar} onPress={confirmarYGrabarDesdeModal}>
-                <Text style={styles.textoModalAceptar}>Activar y Grabar</Text>
-              </TouchableOpacity>
-            </View>
+        <Text style={textos.cuerpo}>Se va a activar la cámara para comenzar a grabar el vídeo de la tarea.</Text>
+        <View style={styles.filaBotones}>
+          <View style={styles.celdaBoton}>
+            <BotonSecundario texto="Cancelar" onPress={() => setModalNotificacionVisible(false)} />
+          </View>
+          <View style={styles.celdaBoton}>
+            <BotonPrincipal testID="boton-activar-camara" texto="Activar y grabar" onPress={confirmarYGrabarDesdeModal} />
           </View>
         </View>
-      </Modal>
+      </VentanaKairos>
 
-      {/* VISTA DE GRABACIÓN EN VIVO (WEB) */}
+      {/* Móvil (web): la cámara a pantalla completa */}
       <Modal
-        visible={grabandoEnWeb}
-        transparent={!esMovil}
-        animationType={esMovil ? 'fade' : 'slide'}
+        visible={grabandoEnWeb && esMovil}
+        animationType="fade"
         statusBarTranslucent
         onRequestClose={() => detenerGrabacionWeb(false)}
       >
@@ -785,54 +762,59 @@ export default function MisTareasFamilia() {
               <Text style={styles.camaraAyuda}>Pulsa para detener y adjuntar el vídeo</Text>
             </View>
           </View>
-        ) : (
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCamaraCard}>
-            <View style={styles.cabeceraCamara}>
-              <View style={styles.indicadorGrabando}>
-                <View style={styles.puntoRojo} />
-                <Text style={styles.textoGrabando}>Grabando: {formatearSegundos(tiempoGrabacion)}</Text>
-              </View>
-              <TouchableOpacity style={styles.botonCerrarCamara} onPress={() => detenerGrabacionWeb(false)}>
-                <Text style={styles.textoCerrarCamara}>✕ Cancelar</Text>
-              </TouchableOpacity>
-            </View>
+        ) : null}
+      </Modal>
 
-            <View style={styles.contenedorVideo}>
-              {Platform.OS === 'web' &&
-                React.createElement('video', {
-                  ref: videoWebRef,
-                  autoPlay: true,
-                  playsInline: true,
-                  muted: true,
-                  style: {
-                    width: '100%',
-                    height: 280,
-                    backgroundColor: '#000',
-                    borderRadius: 8,
-                    objectFit: 'cover',
-                    transform: camaraFrontal ? 'scaleX(-1)' : 'none',
-                  },
-                })}
+      {/* Escritorio: la cámara en una ventana KAIRÓS (pulsar fuera no cancela la grabación) */}
+      {!esMovil ? (
+        <VentanaKairos
+          visible={grabandoEnWeb}
+          titulo="Grabando la práctica"
+          subtitulo="Cuando termines, pulsa «Detener y adjuntar vídeo»"
+          onCerrar={() => detenerGrabacionWeb(false)}
+          cerrarAlPulsarFuera={false}
+          testID="ventana-grabando"
+          icono={
+            <View style={styles.pildoraGrabando}>
+              <View style={styles.puntoRojo} />
+              <Text style={textos.cuerpoSemibold}>{formatearSegundos(tiempoGrabacion)}</Text>
             </View>
-
-            <View style={styles.accionesCamara}>
-              <TouchableOpacity style={styles.botonDetenerGrabacion} onPress={() => detenerGrabacionWeb(true)}>
-                <Text style={styles.textoBotonDetener}>⏹️ Detener y adjuntar vídeo</Text>
-              </TouchableOpacity>
+          }
+        >
+          <View style={styles.contenedorVideo}>
+            {Platform.OS === 'web' &&
+              React.createElement('video', {
+                ref: videoWebRef,
+                autoPlay: true,
+                playsInline: true,
+                muted: true,
+                style: {
+                  width: '100%',
+                  height: 360,
+                  backgroundColor: '#000',
+                  objectFit: 'cover',
+                  transform: camaraFrontal ? 'scaleX(-1)' : 'none',
+                },
+              })}
+          </View>
+          <View style={styles.filaBotones}>
+            <View style={styles.celdaBoton}>
+              <BotonSecundario texto="Cancelar" onPress={() => detenerGrabacionWeb(false)} />
+            </View>
+            <View style={styles.celdaBoton}>
+              <BotonPrincipal testID="boton-detener-grabacion-escritorio" texto="Detener y adjuntar vídeo" onPress={() => detenerGrabacionWeb(true)} />
             </View>
           </View>
-        </View>
-        )}
-      </Modal>
+        </VentanaKairos>
+      ) : null}
     </>
   );
 
   if (cargando) {
     return (
-      <PantallaFamilia pestana="tareas" nombreCabecera={nombreNino} pacienteId={pacienteActual}>
+      <PantallaFamilia pestana="tareas" nombreCabecera={nombreNino} pacienteId={pacienteActual} onPulsarPestanaActiva={volverALaLista}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#0000ff" />
+          <ActivityIndicator size="large" color={colores.amarillo} />
         </View>
       </PantallaFamilia>
     );
@@ -842,141 +824,99 @@ export default function MisTareasFamilia() {
   const practicaAbierta = tareaSeleccionada ? tareas.find((t) => t.id === tareaSeleccionada) : undefined;
   if (practicaAbierta) {
     return (
-      <PantallaFamilia pestana="tareas" nombreCabecera={nombreNino} pacienteId={pacienteActual}>
+      <PantallaFamilia pestana="tareas" nombreCabecera={nombreNino} pacienteId={pacienteActual} onPulsarPestanaActiva={volverALaLista}>
         {vistaDePractica(practicaAbierta)}
         {ventanasDeGrabacion}
       </PantallaFamilia>
     );
   }
 
+  const lista = listas[pestana];
+  const textoVacio = {
+    pendientes: 'No tenéis tareas pendientes. ¡Buen trabajo!',
+    enviadas: 'Todavía no habéis enviado ninguna práctica.',
+    feedback: 'Todavía no hay feedback de vuestra terapeuta.',
+    historial: 'Todavía no hay prácticas para este paciente.',
+  }[pestana];
+
   return (
-    <PantallaFamilia pestana="tareas" nombreCabecera={nombreNino} pacienteId={pacienteActual}>
-      <View style={styles.container}>
-        <Text style={styles.titulo}>Panel principal de la familia</Text>
-
-        {/* LOGIN SIMULADO */}
-        <View style={styles.loginContainer}>
-          <Text style={styles.tituloSecundario}>¿Qué familia eres? (Simulación Login)</Text>
-          <View style={styles.pickerContainer}>
-            <Picker style={{ height: 44 }}
-              selectedValue={pacienteActual}
-              onValueChange={(itemValue) => itemValue && setPacienteActual(itemValue)}
-            >
-              {pacientes.map((p) => (
-                <Picker.Item key={p.id} label={`${p.nombre_nino} (${p.nombre_familia})`} value={p.id} />
-              ))}
-            </Picker>
-          </View>
-        </View>
-
-        {/* RECORDATORIO DE ÚLTIMO DÍA DE PLAZO */}
-        {tareasUltimoDia.length > 0 && (
-          <View style={styles.avisoUltimoDiaBanner} testID="aviso-ultimo-dia-tareas">
-            <Text style={styles.avisoUltimoDiaTexto}>
-              {tareasUltimoDia.length === 1
-                ? `⏰ Recordatorio: hoy es el último día para realizar «${tareasUltimoDia[0].modulos?.titulo || 'tu práctica'}».`
-                : `⏰ Recordatorio: hoy es el último día para realizar ${tareasUltimoDia.length} tareas pendientes.`}
+    <PantallaFamilia pestana="tareas" nombreCabecera={nombreNino} pacienteId={pacienteActual} onPulsarPestanaActiva={volverALaLista}>
+      <View style={styles.container} testID="lista-mis-tareas">
+        {/* Introducción y accesos a «Buscar feedbacks» y al calendario de hitos */}
+        <View style={[styles.cabeceraLista, esMovil && styles.cabeceraListaMovil]}>
+          <View style={styles.introduccion}>
+            <Text accessibilityRole="header" style={esMovil ? textos.tituloMovil : textos.titulo}>Mis tareas</Text>
+            <Text style={textos.cuerpo}>
+              {nombreNino ? `Las prácticas de ${nombreNino}, un paso cada día.` : 'Vuestras prácticas, un paso cada día.'}
             </Text>
           </View>
-        )}
-
-        {/* FEEDBACK MÁS RECIENTE: lo primero que ve la familia al entrar */}
-        {masReciente?.feedback && (
-          <View style={styles.tarjetaUltimoFeedback}>
-            <View style={styles.cabeceraTarea}>
-              <Text style={styles.tituloSeccion}>Feedback más reciente</Text>
-              {esFeedbackNuevo(masReciente) && <Text style={styles.badgeNuevo}>Nuevo</Text>}
+          <View style={[styles.accesos, esMovil && styles.accesosMovil]}>
+            <View style={esMovil ? styles.flex : undefined}>
+              <BotonSecundario
+                testID="boton-buscar-feedbacks"
+                texto="Buscar feedbacks"
+                onPress={() => router.push({ pathname: '/familia/buscar', params: { pacienteId: pacienteActual ?? '' } })}
+              />
             </View>
-            <Text style={styles.tituloModulo}>{masReciente.modulos?.titulo || 'Módulo asignado'}</Text>
-            <FeedbackDePractica feedback={masReciente.feedback} />
+            <View style={esMovil ? styles.flex : undefined}>
+              <BotonSecundario
+                testID="boton-calendario-hitos"
+                texto={esMovil ? 'Calendario' : 'Calendario de hitos'}
+                onPress={() => router.push({ pathname: '/familia/calendario', params: { pacienteId: pacienteActual ?? '' } })}
+              />
+            </View>
           </View>
-        )}
-
-        <View style={styles.separador} />
-        <Text style={styles.titulo}>{nombreNino ? `Prácticas de ${nombreNino}` : 'Prácticas'}</Text>
-        <View style={styles.filaBotonesAcciones}>
-          <View style={styles.botonHistorial}>
-            <BotonTactil title={verHistorial ? 'Ver por módulos' : 'Historial'} onPress={() => setVerHistorial((v) => !v)} />
-          </View>
-          <TouchableOpacity
-            testID="boton-buscar-feedbacks"
-            accessibilityRole="button"
-            style={styles.botonBuscarFeedbacks}
-            onPress={() =>
-              router.push({
-                pathname: '/familia/buscar',
-                params: { pacienteId: pacienteActual ?? '' },
-              })
-            }
-          >
-            <Text style={styles.textoBotonBuscarFeedbacks}>🔍 Buscar feedbacks</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            testID="boton-calendario-hitos"
-            accessibilityRole="button"
-            style={styles.botonBuscarFeedbacks}
-            onPress={() =>
-              router.push({
-                pathname: '/familia/calendario',
-                params: { pacienteId: pacienteActual ?? '' },
-              })
-            }
-          >
-            <Text style={styles.textoBotonBuscarFeedbacks}>📅 Calendario de hitos</Text>
-          </TouchableOpacity>
-          {/* UT 1095: mensajes con la terapeuta */}
-          <TouchableOpacity
-            testID="boton-mensajes"
-            accessibilityRole="button"
-            style={styles.botonBuscarFeedbacks}
-            onPress={() =>
-              router.push({
-                pathname: '/familia/mensajes',
-                params: { pacienteId: pacienteActual ?? '' },
-              })
-            }
-          >
-            <Text style={styles.textoBotonBuscarFeedbacks}>💬 Mensajes</Text>
-          </TouchableOpacity>
         </View>
 
-        {verHistorial ? (
-          <View>
-            {/* UT 1449: «Vuestro camino» (racha e insignias), solo en el historial */}
-            <RachaFamilia resumen={racha} />
-            <View style={styles.separador} />
-            {tareas.length === 0 ? (
-              <Text style={styles.textoVacio}>Todavía no hay prácticas para este paciente.</Text>
-            ) : (
-              ordenarPorFechaAsignacion(tareas).map((tarea) => (
-                <View key={tarea.id}>
-                  {insigniasDePractica[tarea.id] && <MarcaInsignias insignias={insigniasDePractica[tarea.id]} />}
-                  {tarjetaDePractica(tarea)}
-                </View>
-              ))
-            )}
+        {/* Recordatorio de último día de plazo (el mismo aviso que en «Inicio») */}
+        <AvisoUltimoDia tareas={tareasUltimoDia} onAbrirTarea={(id) => abrirPractica(id)} />
+
+        {/* El último feedback recibido, en pequeño: lleva a su práctica, a la pestaña «Feedback» */}
+        {masReciente ? <TarjetaFeedbackReciente tarea={masReciente} onVer={() => abrirPractica(masReciente.id, true)} /> : null}
+
+        <BarraFiltros busqueda={busqueda} onBuscar={setBusqueda} placeholder="Buscar por módulo o instrucciones…" />
+
+        <PestanasTareasFamilia activa={pestana} cuentas={cuentas} conNovedades={conNovedades} onCambiar={setPestana} />
+
+        {/* Desde «Mis módulos» del inicio: solo las prácticas de ese módulo */}
+        {moduloFiltrado ? (
+          <View style={styles.filtroModulo} testID="filtro-modulo">
+            <Text style={textos.cuerpo}>
+              {'Módulo: '}
+              <Text style={textos.cuerpoSemibold}>{moduloFiltrado.titulo}</Text>
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Quitar el filtro del módulo"
+              testID="quitar-filtro-modulo"
+              hitSlop={8}
+              style={styles.quitarFiltro}
+              onPress={() => setFiltroModulo(null)}
+            >
+              <Text style={textos.cuerpoSemibold}>✕</Text>
+            </Pressable>
           </View>
-        ) : tareas.length === 0 ? (
-          <Text style={styles.textoVacio}>Todavía no hay prácticas asignadas para este paciente.</Text>
+        ) : null}
+
+        {pestana === 'historial' ? <RachaFamilia resumen={racha} /> : null}
+
+        {lista.length === 0 ? (
+          <Text style={textos.cuerpo}>
+            {busqueda.trim() && delModulo.some((t) => pestana === 'historial' || pestanaDePractica(t) === pestana)
+              ? 'Ninguna práctica coincide con la búsqueda.'
+              : textoVacio}
+          </Text>
         ) : (
-          grupos.map((grupo) => {
-            const nuevas = grupo.practicas.filter(tieneNovedad).length;
-            return (
-              <View key={grupo.moduloId} style={styles.grupoModulo}>
-                <View style={styles.filaTituloGrupo}>
-                  <Text style={styles.tituloGrupo}>
-                    {`Módulo: ${grupo.titulo} (${grupo.practicas.length} ${grupo.practicas.length === 1 ? 'práctica' : 'prácticas'})`}
-                  </Text>
-                  {nuevas > 1 && (
-                    <Text testID="novedades-modulo" style={styles.contadorModulo}>
-                      {`${nuevas} nuevas`}
-                    </Text>
-                  )}
-                </View>
-                {grupo.practicas.map(tarjetaDePractica)}
+          <View style={styles.rejilla}>
+            {lista.map((tarea) => (
+              <View key={tarea.id} style={[styles.celda, esMovil && styles.celdaMovil]}>
+                {pestana === 'historial' && insigniasDePractica[tarea.id] ? (
+                  <MarcaInsignias insignias={insigniasDePractica[tarea.id]} />
+                ) : null}
+                <TarjetaPracticaFamilia tarea={tarea} numero={numeroDe.get(tarea.id) ?? 1} onPress={() => abrirPractica(tarea.id)} />
               </View>
-            );
-          })
+            ))}
+          </View>
         )}
 
         {ventanasDeGrabacion}
@@ -986,247 +926,56 @@ export default function MisTareasFamilia() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, gap: 24 },
+  flex: { flex: 1 },
+  // Lista de «Mis tareas» (KAIRÓS)
+  cabeceraLista: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap', marginBottom: 16 },
+  cabeceraListaMovil: { flexDirection: 'column', alignItems: 'stretch', gap: 16, marginBottom: 0 },
+  introduccion: { gap: 12, flexShrink: 1 },
+  accesos: { flexDirection: 'row', gap: 12 },
+  accesosMovil: { gap: 8 },
+  filtroModulo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 12,
+    paddingLeft: 16,
+    paddingRight: 8,
+    minHeight: 44,
+    borderRadius: 999,
+    backgroundColor: colores.amarilloSuave,
+  },
+  quitarFiltro: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  // Rejilla de tarjetas: dos columnas en escritorio, una en el móvil
+  rejilla: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -8 },
+  celda: { width: '50%', paddingHorizontal: 8, paddingBottom: 16, gap: 4 },
+  celdaMovil: { width: '100%' },
   campoComentario: { minHeight: 96, textAlignVertical: 'top' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 200 },
-  loginContainer: {
-    padding: 15,
-    backgroundColor: '#e6f7ff',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#91d5ff',
-  },
-  tituloSecundario: { fontSize: 14, fontWeight: 'bold', marginBottom: 10, color: '#0050b3' },
-  pickerContainer: { borderWidth: 1, borderColor: '#ccc', borderRadius: 5, backgroundColor: '#fff' },
-  separador: { height: 20 },
-  titulo: { fontSize: 20, fontWeight: 'bold', marginBottom: 15 },
-  filaBotonesAcciones: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-    flexWrap: 'wrap',
-  },
-  botonHistorial: { marginBottom: 0 },
-  botonBuscarFeedbacks: {
-    backgroundColor: '#1F5C8C',
-    minHeight: 44,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textoBotonBuscarFeedbacks: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  textoVacio: { fontStyle: 'italic', color: '#666', textAlign: 'center', marginTop: 20 },
-  tarjetaTarea: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    marginBottom: 15,
-    padding: 15,
-    elevation: 2,
-  },
-  // Si el título y las etiquetas no caben en una línea, las etiquetas pasan debajo y siguen dentro de la tarjeta
-  cabeceraTarea: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 44 },
-  tituloModulo: { fontSize: 16, fontWeight: 'bold', color: '#333', flexShrink: 1 },
-  tituloSeccion: { fontSize: 16, fontWeight: 'bold', color: '#135200' },
-  tarjetaUltimoFeedback: {
-    marginTop: 20,
-    backgroundColor: '#f6ffed',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#b7eb8f',
-    padding: 15,
-    gap: 6,
-  },
-  grupoModulo: { marginBottom: 10 },
-  filaTituloGrupo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-  tituloGrupo: { fontSize: 15, fontWeight: 'bold', color: '#0050b3' },
-  // UT 1139: lo nuevo se señala con el naranja de la marca, igual que los puntos de la barra de navegación
-  contadorModulo: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 12,
-    backgroundColor: colores.naranja,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  tarjetaConNovedad: { borderColor: colores.naranja, borderWidth: 2 },
-  tarjetaVencida: { borderColor: '#E57373', borderWidth: 1.5, backgroundColor: '#FFF9F9' },
-  badgeTareaNueva: { backgroundColor: colores.naranja },
-  badgeUltimoDia: {
-    color: '#9A3412',
-    fontWeight: 'bold',
-    fontSize: 12,
-    backgroundColor: '#FFE0B2',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  badgeNuevo: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 12,
-    backgroundColor: '#389e0d',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  fechaPractica: { color: '#888', fontSize: 12, marginTop: 4 },
-  fechaUltimoDia: { color: '#C2410C', fontSize: 12, fontWeight: 'bold', marginTop: 4 },
-  fechaVencida: { color: '#B71C1C', fontSize: 12, fontWeight: 'bold', marginTop: 4 },
-  estadoEnviada: { color: '#004085', backgroundColor: '#cce5ff' },
-  estadoConFeedback: { color: '#135200', backgroundColor: '#d9f7be' },
-  estadoVencida: { color: '#B71C1C', backgroundColor: '#FDECEA' },
-  avisoUltimoDiaBanner: {
-    marginTop: 16,
-    backgroundColor: '#FFF4E5',
-    borderWidth: 1.5,
-    borderColor: colores.naranja,
-    borderRadius: 10,
-    padding: 12,
-  },
-  avisoUltimoDiaCaja: {
-    backgroundColor: '#FFF4E5',
-    borderWidth: 1,
-    borderColor: colores.naranja,
-    borderRadius: 10,
-    padding: 12,
-  },
-  avisoUltimoDiaTexto: {
-    color: '#9A3412',
-    fontWeight: 'bold',
-    fontSize: 13,
-  },
-  cajaPlazoVencido: {
-    backgroundColor: '#FDECEA',
-    borderWidth: 1,
-    borderColor: '#E57373',
-    borderRadius: 12,
-    padding: 16,
-    gap: 8,
-  },
-  tituloPlazoVencido: {
-    ...textos.tituloSeccion,
-    color: '#B71C1C',
-  },
-  estadoBadge: {
-    color: '#856404',
-    fontWeight: 'bold',
-    fontSize: 12,
-    backgroundColor: '#fff3cd',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
+  // Avisos de plazo (mismo tono que el estado «Plazo vencido» y que el aviso de último día del inicio)
+  avisoUltimoDiaCaja: { gap: 4, padding: 16, borderRadius: 16, backgroundColor: colores.amarilloSuave },
+  cajaPlazoVencido: { gap: 8, padding: 24, borderRadius: 16, backgroundColor: '#FDECEA' },
+  tituloPlazoVencido: { ...textos.tituloSeccion, color: '#B71C1C' },
   bloque: { gap: 6 },
-  label: { ...textos.cuerpoSemibold },
-  texto: { color: '#333', marginBottom: 5 },
-  filaBotones: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  label: { ...textos.cuerpoGrande },
+  filaBotones: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   celdaBoton: { flexGrow: 1, flexBasis: 180 },
   contenedorArchivoSeleccionado: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
-    padding: 10,
-    backgroundColor: '#edf7ed',
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#c8e6c9',
-  },
-  textoArchivoSeleccionado: {
-    color: '#2e7d32',
-    fontSize: 13,
-    flex: 1,
-  },
-  botonEliminarArchivo: {
-    color: '#d32f2f',
-    fontSize: 12,
-    fontWeight: 'bold',
-    marginLeft: 8,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-  },
-
-  // Estilos de los modales
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 24,
-    width: '100%',
-    maxWidth: 380,
-    alignItems: 'center',
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-  },
-  modalIcono: {
-    fontSize: 44,
-    marginBottom: 12,
-  },
-  modalTitulo: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  modalMensaje: {
-    fontSize: 14,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 20,
-    lineHeight: 20,
-  },
-  modalBotones: {
-    flexDirection: 'row',
     gap: 12,
-    width: '100%',
+    paddingVertical: 8,
+    paddingLeft: 16,
+    paddingRight: 8,
+    borderRadius: 12,
+    backgroundColor: colores.fondo,
   },
-  botonModalCancelar: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#f1f3f5',
-    alignItems: 'center',
-  },
-  textoModalCancelar: {
-    color: '#495057',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  botonModalAceptar: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#007bff',
-    alignItems: 'center',
-  },
-  textoModalAceptar: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
+  botonQuitar: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  textoQuitar: { color: colores.naranja },
+  textoAyuda: { color: colores.grisOscuro },
+  avisoTarea: { padding: 16, borderRadius: 12, backgroundColor: '#E5F4EF' },
+  avisoTareaError: { backgroundColor: '#FDECEA' },
+  textoAvisoError: { color: '#B71C1C' },
 
   // Cámara a pantalla completa en el móvil (UT 1797)
   camaraPantallaCompleta: { flex: 1, backgroundColor: '#000' },
@@ -1250,7 +999,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
-  camaraTextoPildora: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+  camaraTextoPildora: { fontFamily: fuentes.bold, color: colores.blanco, fontSize: 15 },
   camaraBotonCancelar: {
     width: 44,
     height: 44,
@@ -1259,7 +1008,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
-  camaraTextoCancelar: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  camaraTextoCancelar: { fontFamily: fuentes.bold, color: colores.blanco, fontSize: 20 },
   camaraBarraInferior: {
     position: 'absolute',
     bottom: 0,
@@ -1281,67 +1030,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   camaraDisparadorInterior: { width: 30, height: 30, borderRadius: 6, backgroundColor: '#e53935' },
-  camaraAyuda: { color: '#fff', fontSize: 13, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 },
+  camaraAyuda: { fontFamily: fuentes.regular, color: colores.blanco, fontSize: 13, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 },
 
-  // Estilos de la vista de grabación de vídeo
-  modalCamaraCard: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 16,
-    width: '100%',
-    maxWidth: 500,
-    elevation: 8,
-  },
-  cabeceraCamara: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  indicadorGrabando: {
+  // Cámara de escritorio (ventana KAIRÓS)
+  pildoraGrabando: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: colores.fondo,
   },
-  puntoRojo: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#e53935',
-  },
-  textoGrabando: {
-    fontWeight: 'bold',
-    color: '#c62828',
-    fontSize: 14,
-  },
-  botonCerrarCamara: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
-  textoCerrarCamara: {
-    color: '#666',
-    fontWeight: 'bold',
-    padding: 6,
-  },
-  contenedorVideo: {
-    backgroundColor: '#000',
-    borderRadius: 8,
-    overflow: 'hidden',
-    marginBottom: 14,
-  },
-  accionesCamara: {
-    alignItems: 'center',
-  },
-  botonDetenerGrabacion: {
-    backgroundColor: '#d32f2f',
-    minHeight: 52,
-    justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    alignItems: 'center',
-    width: '100%',
-  },
-  textoBotonDetener: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
+  puntoRojo: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#E53935' },
+  contenedorVideo: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
 });

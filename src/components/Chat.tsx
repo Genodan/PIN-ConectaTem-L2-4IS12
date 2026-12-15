@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
-import { BotonTactil } from './BotonTactil';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { horaRelativa } from '../services/inicioTerapeutaService';
+import { colores, textos } from '../tema/kairos';
 import {
   AutorMensaje,
   Mensaje,
@@ -13,9 +15,8 @@ import {
 
 const textoDeError = (error: unknown) => (error instanceof Error ? error.message : 'Error desconocido');
 
-// «26/11, 10:05»
-const formatearHora = (iso: string) =>
-  new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+// «Hoy, 10:05», «Ayer, 18:30» o «26 nov, 10:05» (como los comentarios de Figma)
+const formatearHora = (iso: string) => horaRelativa(iso);
 
 interface PropsChat {
   pacienteId: string;
@@ -26,7 +27,9 @@ interface PropsChat {
   soloLectura?: boolean; // conversación con una terapeuta anterior
 }
 
-// UT 1095 · Conversación entre la familia y su terapeuta, con los mensajes nuevos en tiempo real
+// UT 1095 · Conversación entre la familia y su terapeuta, con los mensajes nuevos en tiempo real.
+// Estilo KAIRÓS: los mensajes propios a la derecha (azul), los recibidos a la izquierda (gris claro) y, abajo,
+// el campo y el botón verde redondo de enviar (Figma: «Comentarios» de la práctica).
 export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario, soloLectura = false }: PropsChat) => {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -65,6 +68,7 @@ export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario,
   }, [pacienteId, terapeutaId, autor]);
 
   const enviar = async () => {
+    if (!texto.trim() || enviando) return;
     setEnviando(true);
     setError(null);
     try {
@@ -78,16 +82,18 @@ export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario,
     }
   };
 
+  const sePuedeEnviar = !enviando && !!texto.trim();
+
   return (
     <View style={styles.container}>
       {cargando ? (
-        <ActivityIndicator size="small" color="#0050b3" />
+        <ActivityIndicator size="small" color={colores.amarillo} />
       ) : mensajes.length === 0 ? (
-        <Text style={styles.vacio}>
+        <Text style={[textos.cuerpo, styles.vacio]}>
           {soloLectura ? 'No hay mensajes en esta conversación.' : `Todavía no hay mensajes. Escribe a ${destinatario ?? nombreOtro}.`}
         </Text>
       ) : (
-        <View testID="lista-mensajes">
+        <View testID="lista-mensajes" style={styles.lista}>
           {mensajes.map((m) => {
             const propio = m.enviado_por === autor;
             return (
@@ -96,32 +102,49 @@ export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario,
                 testID={propio ? 'mensaje-propio' : 'mensaje-recibido'}
                 style={[styles.burbuja, propio ? styles.propio : styles.recibido]}
               >
-                <Text style={styles.autor}>{propio ? 'Tú' : nombreOtro}</Text>
-                <Text style={styles.texto}>{m.texto}</Text>
-                <Text style={styles.hora}>{formatearHora(m.fecha_envio)}</Text>
+                <View style={styles.cabeceraMensaje}>
+                  <Text style={textos.cuerpoSemibold}>{propio ? 'Tú' : nombreOtro}</Text>
+                  <Text style={[textos.micro, styles.hora]}>{`· ${formatearHora(m.fecha_envio)}`}</Text>
+                </View>
+                <Text style={textos.cuerpo}>{m.texto}</Text>
               </View>
             );
           })}
         </View>
       )}
 
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error ? <Text style={[textos.cuerpo, styles.error]}>{error}</Text> : null}
 
       {soloLectura ? (
-        <Text style={styles.aviso}>Conversación con una terapeuta anterior: solo lectura.</Text>
+        <Text style={[textos.cuerpo, styles.aviso]}>Conversación con una terapeuta anterior: solo lectura.</Text>
       ) : (
         <View style={styles.escribir}>
           <TextInput
-            style={styles.campo}
+            style={[textos.cuerpo, styles.campo]}
             accessibilityLabel="Escribe un mensaje"
-            placeholder="Escribe un mensaje..."
+            placeholder="Escribe un mensaje…"
+            placeholderTextColor={colores.grisOscuro}
             value={texto}
             onChangeText={setTexto}
             multiline
             maxLength={1000}
             editable={!enviando}
           />
-          <BotonTactil title={enviando ? 'Enviando...' : 'Enviar'} onPress={enviar} disabled={enviando || !texto.trim()} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Enviar el mensaje"
+            accessibilityState={{ disabled: !sePuedeEnviar, busy: enviando }}
+            testID="boton-enviar-mensaje"
+            disabled={!sePuedeEnviar}
+            onPress={enviar}
+            style={({ pressed }) => [styles.botonEnviar, !sePuedeEnviar && styles.desactivado, pressed && styles.pulsado]}
+          >
+            {enviando ? (
+              <ActivityIndicator size="small" color={colores.blanco} />
+            ) : (
+              <Image source={require('../../assets/kairos/enviar.svg')} style={styles.iconoEnviar} contentFit="contain" />
+            )}
+          </Pressable>
         </View>
       )}
     </View>
@@ -129,24 +152,39 @@ export const Chat = ({ pacienteId, terapeutaId, autor, nombreOtro, destinatario,
 };
 
 const styles = StyleSheet.create({
-  container: { gap: 8 },
-  vacio: { fontStyle: 'italic', color: '#666', textAlign: 'center', marginVertical: 12 },
-  burbuja: { maxWidth: '80%', borderRadius: 10, padding: 10, marginVertical: 3 },
-  propio: { alignSelf: 'flex-end', backgroundColor: '#d6e4ff' },
-  recibido: { alignSelf: 'flex-start', backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0' },
-  autor: { fontSize: 11, fontWeight: 'bold', color: '#555', marginBottom: 2 },
-  texto: { fontSize: 15, color: '#222' },
-  hora: { fontSize: 11, color: '#888', marginTop: 4, textAlign: 'right' },
-  error: { color: '#a8071a', fontWeight: 'bold' },
-  aviso: { fontStyle: 'italic', color: '#666', fontSize: 13 },
-  escribir: { gap: 8, marginTop: 6 },
+  container: { gap: 16 },
+  vacio: { color: colores.grisOscuro },
+  lista: { gap: 12 },
+  burbuja: { maxWidth: '80%', gap: 6, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16 },
+  propio: { alignSelf: 'flex-end', backgroundColor: colores.azul, borderBottomRightRadius: 4 },
+  recibido: { alignSelf: 'flex-start', backgroundColor: colores.fondo, borderBottomLeftRadius: 4 },
+  cabeceraMensaje: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' },
+  hora: { color: colores.textoSecundario },
+  error: { color: '#B71C1C' },
+  aviso: { color: colores.grisOscuro },
+  // Campo y botón de enviar (Figma: entrada de 52 px y círculo verde con la flecha)
+  escribir: { flexDirection: 'row', alignItems: 'flex-end', gap: 16 },
   campo: {
-    minHeight: 60,
+    flex: 1,
+    minHeight: 52,
+    maxHeight: 160,
+    paddingHorizontal: 14,
+    paddingVertical: 15,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 6,
-    padding: 10,
-    backgroundColor: '#fff',
+    borderColor: colores.gris,
+    backgroundColor: colores.blanco,
     textAlignVertical: 'top',
   },
+  botonEnviar: {
+    width: 52,
+    height: 52,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.verde,
+  },
+  desactivado: { opacity: 0.4 },
+  pulsado: { opacity: 0.8 },
+  iconoEnviar: { width: 22, height: 20 },
 });

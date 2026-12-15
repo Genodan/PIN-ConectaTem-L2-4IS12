@@ -36,14 +36,13 @@ describe('Componente FeedbackDePractica', () => {
 
     const screen = await render(<FeedbackDePractica feedback={feedback} />);
 
-    expect(await screen.findByText('Escuchar evaluación del terapeuta')).toBeOnTheScreen();
-    expect(screen.queryByText('Transcripción de la nota de voz:')).toBeNull();
+    expect(await screen.findByLabelText('Escuchar la nota de voz')).toBeOnTheScreen();
     expect(screen.queryByText('Hola familia, el niño ha trabajado muy bien hoy.')).toBeNull();
-    expect(screen.queryByText('✨ Generado con IA')).toBeNull();
+    expect(screen.queryByText('Resumen con IA')).toBeNull();
     expect(screen.queryByText(/Le ha ido muy bien interactuando con los bloques/)).toBeNull();
   });
 
-  it('si el resumen IA se acepta, muestra el resumen estructurado y la etiqueta de Generado con IA', async () => {
+  it('si el resumen IA se acepta, muestra el texto y el «Resumen con IA» con sus tres apartados', async () => {
     const feedback = {
       transcripcion: 'Transcripción de prueba.',
       resumen_aprobado: true,
@@ -57,8 +56,8 @@ describe('Componente FeedbackDePractica', () => {
     // Transcripción visible
     expect(screen.getByText('Transcripción de prueba.')).toBeOnTheScreen();
 
-    // Etiqueta de generado con IA
-    expect(screen.getByText('✨ Generado con IA')).toBeOnTheScreen();
+    // Bloque «Resumen con IA»
+    expect(screen.getByText('Resumen con IA')).toBeOnTheScreen();
 
     // Apartados del resumen
     expect(screen.getByText(/Le ha ido muy bien interactuando con los bloques/)).toBeOnTheScreen();
@@ -81,10 +80,10 @@ describe('Componente FeedbackDePractica', () => {
     expect(screen.getByText('Transcripción de prueba.')).toBeOnTheScreen();
 
     // NO debe aparecer la insignia de IA
-    expect(screen.queryByText('✨ Generado con IA')).toBeNull();
+    expect(screen.queryByText('Resumen con IA')).toBeNull();
 
     // Aparece el resumen escrito sin iconos
-    expect(screen.getByText('Resumen escrito:')).toBeOnTheScreen();
+    expect(screen.getByText('Resumen de tu terapeuta')).toBeOnTheScreen();
     expect(screen.getByText('Resumen manual redactado por el terapeuta sin IA.')).toBeOnTheScreen();
 
     // Los puntos del resumen IA no deben mostrarse
@@ -106,7 +105,7 @@ describe('Componente FeedbackDePractica', () => {
 
     const screen = await render(<FeedbackDePractica feedback={feedbackConFocoProxima} />);
 
-    expect(screen.getByText('✨ Generado con IA')).toBeOnTheScreen();
+    expect(screen.getByText('Resumen con IA')).toBeOnTheScreen();
     expect(screen.getByText(/Repetir la práctica dos veces al día./)).toBeOnTheScreen();
   });
 });

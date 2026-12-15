@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { InsigniaConseguida, ResumenRacha } from '../services/rachaService';
+import { colores, textos } from '../tema/kairos';
 
 const semanas = (n: number) => `${n} ${n === 1 ? 'semana' : 'semanas'}`;
 
@@ -47,31 +48,16 @@ export const MarcaInsignias = ({ insignias }: { insignias: InsigniaConseguida[] 
   </View>
 );
 
+// Estilo KAIRÓS: bloque amarillo como «Tu semana, paso a paso» del inicio de la familia
 const styles = StyleSheet.create({
-  marca: { marginTop: 4, marginBottom: 4, paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: '#ffd666' },
-  textoMarca: { fontSize: 12, color: '#874d00', fontWeight: 'bold' },
-  container: {
-    marginTop: 20,
-    padding: 15,
-    backgroundColor: '#fffbe6',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#ffe58f',
-    gap: 6,
-  },
-  titulo: { fontSize: 16, fontWeight: 'bold', color: '#874d00' },
-  mensaje: { fontSize: 15, color: '#333' },
-  datos: { fontSize: 13, color: '#666' },
-  insignias: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
-  insignia: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#ffd666',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    maxWidth: 220,
-  },
-  tituloInsignia: { fontWeight: 'bold', color: '#874d00', fontSize: 13 },
-  descripcionInsignia: { color: '#666', fontSize: 12 },
+  marca: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 4 },
+  textoMarca: { ...textos.microSemibold },
+  container: { gap: 8, padding: 24, borderRadius: 24, backgroundColor: colores.amarillo },
+  titulo: { ...textos.tituloSeccion },
+  mensaje: { ...textos.cuerpoGrande },
+  datos: { ...textos.cuerpo },
+  insignias: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  insignia: { gap: 2, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16, backgroundColor: colores.blanco, maxWidth: 260 },
+  tituloInsignia: { ...textos.cuerpoSemibold },
+  descripcionInsignia: { ...textos.micro, color: colores.textoSecundario },
 });

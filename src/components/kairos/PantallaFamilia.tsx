@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { colores } from '../../tema/kairos';
 import { useSesionFamiliaOpcional } from '../../sesion/SesionFamilia';
@@ -12,12 +12,15 @@ export const PantallaFamilia = ({
   nombreCabecera,
   pacienteId,
   sinPaddingHorizontal = false,
+  onPulsarPestanaActiva,
   children,
 }: {
   pestana: PestanaFamilia;
   nombreCabecera?: string | null;
   pacienteId?: string | null;
   sinPaddingHorizontal?: boolean;
+  // Qué hacer al pulsar en la barra la pestaña en la que ya se está (además de subir al principio)
+  onPulsarPestanaActiva?: () => void;
   children: React.ReactNode;
 }) => {
   const sesion = useSesionFamiliaOpcional();
@@ -34,10 +37,18 @@ export const PantallaFamilia = ({
 
   const idActual = pacienteId ?? sesion?.pacienteActual ?? null;
 
+  // Pulsar la pestaña activa lleva al principio de esa sección: lo que diga la pantalla y arriba del todo
+  const scrollRef = useRef<ScrollView>(null);
+  const alPulsarActiva = () => {
+    onPulsarPestanaActiva?.();
+    scrollRef.current?.scrollTo?.({ y: 0, animated: true });
+  };
+
   return (
     <View style={styles.pantalla}>
       <CabeceraFamilia nombre={nombreMostrar} pacienteId={idActual} />
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={[
           styles.contenido,
@@ -47,7 +58,7 @@ export const PantallaFamilia = ({
       >
         {children}
       </ScrollView>
-      <NavegacionFamilia activa={pestana} pacienteId={idActual} />
+      <NavegacionFamilia activa={pestana} pacienteId={idActual} onPulsarActiva={alPulsarActiva} />
     </View>
   );
 };

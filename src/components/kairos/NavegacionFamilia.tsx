@@ -23,7 +23,16 @@ const GAP_PESTANAS = 6;
 let ultimoIndiceActivo = 0;
 
 // Barra de navegación flotante inferior de la familia con indicador animado (Figma: «INICIO - FAMILIA»)
-export const NavegacionFamilia = ({ activa, pacienteId }: { activa: PestanaFamilia; pacienteId?: string | null }) => {
+export const NavegacionFamilia = ({
+  activa,
+  pacienteId,
+  onPulsarActiva,
+}: {
+  activa: PestanaFamilia;
+  pacienteId?: string | null;
+  // Al pulsar la pestaña en la que ya se está (p. ej. «Mis tareas» con una práctica abierta): volver a su inicio
+  onPulsarActiva?: () => void;
+}) => {
   const router = useRouter();
   // Móvil: barra de ancho completo con el icono encima de su texto, para que quepan todas las pestañas
   const esMovil = useEsMovil();
@@ -62,7 +71,10 @@ export const NavegacionFamilia = ({ activa, pacienteId }: { activa: PestanaFamil
   });
 
   const navegarA = (clave: PestanaFamilia, ruta: Href, nuevoIndice: number) => {
-    if (clave === activa) return;
+    if (clave === activa) {
+      onPulsarActiva?.();
+      return;
+    }
 
     Animated.timing(animIndice, {
       toValue: nuevoIndice,

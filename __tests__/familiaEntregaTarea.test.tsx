@@ -71,8 +71,8 @@ describe('Entrega de Tarea - Grabar y Enviar Vídeo', () => {
     const cabeceraTarea = await screen.findByText('Contacto Visual');
     fireEvent.press(cabeceraTarea);
 
-    expect(await screen.findByText('📁 Seleccionar archivo/vídeo')).toBeOnTheScreen();
-    expect(await screen.findByText('🎥 Grabar')).toBeOnTheScreen();
+    expect(await screen.findByText('Adjuntar archivo')).toBeOnTheScreen();
+    expect(await screen.findByText('Grabar vídeo')).toBeOnTheScreen();
   });
 
   it('muestra notificación de activar la cámara al pulsar grabar', async () => {
@@ -81,7 +81,7 @@ describe('Entrega de Tarea - Grabar y Enviar Vídeo', () => {
     const cabeceraTarea = await screen.findByText('Contacto Visual');
     fireEvent.press(cabeceraTarea);
 
-    const botonGrabar = await screen.findByText('🎥 Grabar');
+    const botonGrabar = await screen.findByText('Grabar vídeo');
     fireEvent.press(botonGrabar);
 
     expect(mockAlert).toHaveBeenCalledWith(
@@ -103,7 +103,7 @@ describe('Entrega de Tarea - Grabar y Enviar Vídeo', () => {
     const cabeceraTarea = await screen.findByText('Contacto Visual');
     fireEvent.press(cabeceraTarea);
 
-    const botonGrabar = await screen.findByText('🎥 Grabar');
+    const botonGrabar = await screen.findByText('Grabar vídeo');
     fireEvent.press(botonGrabar);
 
     // Obtenemos los botones pasados a Alert.alert
@@ -143,7 +143,7 @@ describe('Entrega de Tarea - Grabar y Enviar Vídeo', () => {
     const cabeceraTarea = await screen.findByText('Contacto Visual');
     fireEvent.press(cabeceraTarea);
 
-    const botonGrabar = await screen.findByText('🎥 Grabar');
+    const botonGrabar = await screen.findByText('Grabar vídeo');
     fireEvent.press(botonGrabar);
 
     const alertCalls = mockAlert.mock.calls;
@@ -175,17 +175,17 @@ describe('Entrega de Tarea - Grabar y Enviar Vídeo', () => {
     const cabeceraTarea = await screen.findByText('Contacto Visual');
     fireEvent.press(cabeceraTarea);
 
-    const botonGrabar = await screen.findByText('🎥 Grabar');
+    const botonGrabar = await screen.findByText('Grabar vídeo');
     fireEvent.press(botonGrabar);
 
     // El modal en pantalla muestra la notificación visible
-    expect(await screen.findByText('Activar Cámara')).toBeOnTheScreen();
+    expect(await screen.findByText('Activar la cámara')).toBeOnTheScreen();
     expect(
       screen.getByText('Se va a activar la cámara para comenzar a grabar el vídeo de la tarea.')
     ).toBeOnTheScreen();
 
     // Pulsamos el botón "Activar y Grabar" del modal
-    const botonActivarModal = screen.getByText('Activar y Grabar');
+    const botonActivarModal = screen.getByText('Activar y grabar');
     fireEvent.press(botonActivarModal);
 
     await waitFor(() => {
@@ -193,5 +193,48 @@ describe('Entrega de Tarea - Grabar y Enviar Vídeo', () => {
     });
 
     expect(await screen.findByText('tarea_modal.mp4')).toBeOnTheScreen();
+  });
+
+  // Avisos dentro de la tarjeta (estilo KAIRÓS) en lugar de las alertas del navegador
+  const grabarConLaCamaraDelMovil = async (screen: Awaited<ReturnType<typeof render>>) => {
+    await fireEvent.press(await screen.findByText('Contacto Visual'));
+    await fireEvent.press(await screen.findByText('Grabar vídeo'));
+    const botones = mockAlert.mock.calls[mockAlert.mock.calls.length - 1][2] as Array<{ text: string; onPress?: () => void }>;
+    botones.find((b) => b.text === 'Activar cámara')?.onPress?.();
+    await screen.findByText('tarea_grabada.mp4');
+  };
+
+  it('al grabar, el aviso de vídeo adjuntado sale dentro de la tarjeta y no como alerta', async () => {
+    (ImagePicker.requestCameraPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
+    (ImagePicker.launchCameraAsync as jest.Mock).mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///videos/tarea_grabada.mp4', fileName: 'tarea_grabada.mp4' }],
+    });
+    const screen = await render(<InicioFamilia />);
+    await grabarConLaCamaraDelMovil(screen);
+
+    expect(screen.getByTestId('aviso-tarea')).toHaveTextContent('Vídeo adjuntado. Ya puedes enviarlo con «Enviar evidencia».');
+    expect(mockAlert.mock.calls.some(([titulo]) => titulo === 'Vídeo grabado')).toBe(false);
+
+    // Al quitar el vídeo, el aviso desaparece
+    await fireEvent.press(screen.getByLabelText('Quitar el archivo adjunto'));
+    expect(screen.queryByTestId('aviso-tarea')).toBeNull();
+  });
+
+  it('si el envío falla, se explica en la tarjeta y la práctica sigue abierta para reintentarlo', async () => {
+    (ImagePicker.requestCameraPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
+    (ImagePicker.launchCameraAsync as jest.Mock).mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///videos/tarea_grabada.mp4', fileName: 'tarea_grabada.mp4' }],
+    });
+    (enviarPractica as jest.Mock).mockRejectedValue(new Error('No se pudo subir el vídeo'));
+    const screen = await render(<InicioFamilia />);
+    await grabarConLaCamaraDelMovil(screen);
+
+    await fireEvent.press(screen.getByText('Enviar evidencia'));
+
+    await waitFor(() => expect(screen.getByTestId('aviso-tarea')).toHaveTextContent('No se pudo subir el vídeo'));
+    expect(screen.getByText('tarea_grabada.mp4')).toBeOnTheScreen();
+    expect(mockAlert.mock.calls.some(([titulo]) => titulo === 'Error')).toBe(false);
   });
 });

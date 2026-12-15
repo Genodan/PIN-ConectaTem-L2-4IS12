@@ -11,6 +11,7 @@ import { Video, ResizeMode } from 'expo-av';
 import { WebView } from 'react-native-webview';
 import { supabase } from '../utils/supabase';
 import { BUCKET_VIDEOS_GUIA } from '../services/modulosService';
+import { colores, textos } from '../tema/kairos';
 
 interface ReproductorVideoGuiaProps {
   url?: string | null;
@@ -136,7 +137,7 @@ export const ReproductorVideoGuia = ({ url }: ReproductorVideoGuiaProps) => {
   if (cargando) {
     return (
       <View style={styles.estadoCaja}>
-        <ActivityIndicator size="small" color="#0050b3" />
+        <ActivityIndicator size="small" color={colores.amarillo} />
         <Text style={styles.textoEstado}>Cargando vídeo guía...</Text>
       </View>
     );
@@ -145,7 +146,7 @@ export const ReproductorVideoGuia = ({ url }: ReproductorVideoGuiaProps) => {
   if (error) {
     return (
       <View style={styles.errorCaja}>
-        <Text style={styles.errorTitulo}>⚠️ No se puede reproducir el vídeo guía</Text>
+        <Text style={styles.errorTitulo}>No se puede reproducir el vídeo guía</Text>
         <Text style={styles.errorDetalle}>{error}</Text>
       </View>
     );
@@ -233,10 +234,11 @@ export const ReproductorVideoGuia = ({ url }: ReproductorVideoGuiaProps) => {
         </View>
 
         <TouchableOpacity
+          accessibilityRole="button"
           style={styles.botonPantallaCompleta}
           onPress={() => videoRef.current?.presentFullscreenPlayer()}
         >
-          <Text style={styles.textoPantallaCompleta}>⛶ Ver a pantalla completa</Text>
+          <Text style={textos.cuerpoSemibold}>Ver a pantalla completa →</Text>
         </TouchableOpacity>
       </View>
     );
@@ -245,79 +247,23 @@ export const ReproductorVideoGuia = ({ url }: ReproductorVideoGuiaProps) => {
   return null;
 };
 
+// Estilo KAIRÓS: el vídeo en un marco redondeado (como el de «Evidencias») y avisos con los colores de la app
 const styles = StyleSheet.create({
-  bloqueVideo: {
-    width: '100%',
-    maxWidth: 640,
-    marginTop: 8,
-    marginBottom: 16,
-  },
+  bloqueVideo: { width: '100%', maxWidth: 640, gap: 4 },
   marcoVideo: {
     width: '100%',
     maxWidth: 640,
     aspectRatio: 16 / 9,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#111',
-    borderWidth: 1,
-    borderColor: '#d9d9d9',
-    marginTop: 8,
-    marginBottom: 8,
+    backgroundColor: '#D9EAF8',
   },
-  rellenoCompleto: {
-    width: '100%',
-    height: '100%',
-  },
-  botonPantallaCompleta: {
-    alignSelf: 'flex-end',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 6,
-    backgroundColor: '#e6f7ff',
-    borderWidth: 1,
-    borderColor: '#91d5ff',
-  },
-  textoPantallaCompleta: {
-    color: '#0050b3',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  sinVideo: {
-    color: '#666',
-    fontStyle: 'italic',
-    marginBottom: 15,
-  },
-  estadoCaja: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    backgroundColor: '#f0f5ff',
-    borderRadius: 8,
-    marginTop: 6,
-    marginBottom: 15,
-  },
-  textoEstado: {
-    color: '#0050b3',
-    fontSize: 13,
-  },
-  errorCaja: {
-    padding: 12,
-    backgroundColor: '#fff2f0',
-    borderColor: '#ffccc7',
-    borderWidth: 1,
-    borderRadius: 8,
-    marginTop: 6,
-    marginBottom: 15,
-  },
-  errorTitulo: {
-    color: '#cf1322',
-    fontWeight: 'bold',
-    fontSize: 13,
-    marginBottom: 2,
-  },
-  errorDetalle: {
-    color: '#820014',
-    fontSize: 12,
-  },
+  rellenoCompleto: { width: '100%', height: '100%' },
+  botonPantallaCompleta: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' },
+  sinVideo: { ...textos.cuerpo, color: colores.grisOscuro },
+  estadoCaja: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 12, backgroundColor: colores.fondo },
+  textoEstado: { ...textos.cuerpo },
+  errorCaja: { gap: 4, padding: 16, borderRadius: 12, backgroundColor: '#FDECEA' },
+  errorTitulo: { ...textos.cuerpoSemibold, color: '#B71C1C' },
+  errorDetalle: { ...textos.micro },
 });

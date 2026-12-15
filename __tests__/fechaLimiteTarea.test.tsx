@@ -177,7 +177,7 @@ describe('Fecha límite de tareas · vista del paciente', () => {
     expect(within(avisoVencido).getByText(/09\/12\/2026/)).toBeOnTheScreen();
 
     // No se puede adjuntar, grabar ni enviar
-    expect(screen.queryByText(/Seleccionar archivo/)).toBeNull();
+    expect(screen.queryByText(/Adjuntar archivo/)).toBeNull();
     expect(screen.queryByText(/Grabar/)).toBeNull();
     expect(screen.queryByTestId('boton-enviar-evidencia')).toBeNull();
   });
@@ -189,8 +189,8 @@ describe('Fecha límite de tareas · vista del paciente', () => {
     await render(<MisTareasFamilia />);
 
     expect(await screen.findByTestId('aviso-ultimo-dia-detalle')).toBeOnTheScreen();
-    expect(screen.getByText('📁 Seleccionar archivo/vídeo')).toBeOnTheScreen();
-    expect(screen.getByText('🎥 Grabar')).toBeOnTheScreen();
+    expect(screen.getByText('Adjuntar archivo')).toBeOnTheScreen();
+    expect(screen.getByText('Grabar vídeo')).toBeOnTheScreen();
     expect(screen.getByTestId('boton-enviar-evidencia')).toBeOnTheScreen();
   });
 });

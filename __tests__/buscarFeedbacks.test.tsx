@@ -121,7 +121,7 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
     it('muestra el botón de búsqueda y al pulsarlo navega a la página de búsqueda', async () => {
       await render(<InicioFamilia />);
 
-      const botonBuscar = await screen.findByText('🔍 Buscar feedbacks');
+      const botonBuscar = await screen.findByText('Buscar feedbacks');
       expect(botonBuscar).toBeOnTheScreen();
 
       fireEvent.press(botonBuscar);
@@ -137,15 +137,15 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
     it('muestra los tres modos de búsqueda: por palabra, por módulo y por fecha', async () => {
       await render(<BuscarFeedbacksScreen />);
 
-      expect(await screen.findByText('Búsqueda de Feedbacks')).toBeOnTheScreen();
+      expect(await screen.findByRole('header', { name: 'Buscar feedbacks' })).toBeOnTheScreen();
       expect(screen.getByText('Por palabra')).toBeOnTheScreen();
       expect(screen.getByText('Por módulo')).toBeOnTheScreen();
       expect(screen.getByText('Por fecha')).toBeOnTheScreen();
 
       // Por defecto muestra ambos feedbacks evaluados
       expect(await screen.findByText('Resultados (2)')).toBeOnTheScreen();
-      expect(screen.getByText('Módulo: Pedir más')).toBeOnTheScreen();
-      expect(screen.getByText('Módulo: El Espejo')).toBeOnTheScreen();
+      expect(screen.getByText('Pedir más')).toBeOnTheScreen();
+      expect(screen.getByText('El Espejo')).toBeOnTheScreen();
     });
 
     it('busca por palabra en la transcripción, nombre de módulo y resúmenes', async () => {
@@ -157,19 +157,19 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
       // 1. Buscar palabra de transcripción ("pompero")
       await fireEvent.changeText(input, 'pompero');
       expect(screen.getByText('Resultados (1)')).toBeOnTheScreen();
-      expect(screen.getByText('Módulo: Pedir más')).toBeOnTheScreen();
-      expect(screen.queryByText('Módulo: El Espejo')).toBeNull();
+      expect(screen.getByText('Pedir más')).toBeOnTheScreen();
+      expect(screen.queryByText('El Espejo')).toBeNull();
 
       // 2. Buscar palabra del resumen escrito ("sonreír")
       await fireEvent.changeText(input, 'sonreir');
       expect(screen.getByText('Resultados (1)')).toBeOnTheScreen();
-      expect(screen.getByText('Módulo: El Espejo')).toBeOnTheScreen();
-      expect(screen.queryByText('Módulo: Pedir más')).toBeNull();
+      expect(screen.getByText('El Espejo')).toBeOnTheScreen();
+      expect(screen.queryByText('Pedir más')).toBeNull();
 
       // 3. Buscar palabra del resumen IA ("atención visual")
       await fireEvent.changeText(input, 'atencion visual');
       expect(screen.getByText('Resultados (1)')).toBeOnTheScreen();
-      expect(screen.getByText('Módulo: Pedir más')).toBeOnTheScreen();
+      expect(screen.getByText('Pedir más')).toBeOnTheScreen();
 
       // 4. Palabra que no existe
       await fireEvent.changeText(input, 'palabraInexistente');
@@ -199,8 +199,8 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
       // Desmarcar "El Espejo"
       await fireEvent.press(checkEspejo);
       expect(screen.getByText('Resultados (1)')).toBeOnTheScreen();
-      expect(screen.getByText('Módulo: Pedir más')).toBeOnTheScreen();
-      expect(screen.queryByText('Módulo: El Espejo')).toBeNull();
+      expect(screen.getByText('Pedir más')).toBeOnTheScreen();
+      expect(screen.queryByText('El Espejo')).toBeNull();
 
       // Desmarcar todos
       await fireEvent.press(screen.getByText('Desmarcar todos'));
@@ -209,8 +209,8 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
       // Marcar todos
       await fireEvent.press(screen.getByText('Marcar todos'));
       expect(screen.getByText('Resultados (2)')).toBeOnTheScreen();
-      expect(screen.getByText('Módulo: Pedir más')).toBeOnTheScreen();
-      expect(screen.getByText('Módulo: El Espejo')).toBeOnTheScreen();
+      expect(screen.getByText('Pedir más')).toBeOnTheScreen();
+      expect(screen.getByText('El Espejo')).toBeOnTheScreen();
     });
 
     describe('por fecha, con calendario (UT 1585)', () => {
@@ -250,7 +250,7 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
       const elegirDiaDeOctubre = async (campo: string, dia: string) => {
         await fireEvent.press(screen.getByTestId(campo));
         await fireEvent.press(screen.getByTestId('mes-anterior'));
-        expect(screen.getByText('octubre de 2026')).toBeOnTheScreen();
+        expect(screen.getByText('Octubre 2026')).toBeOnTheScreen();
         await fireEvent.press(screen.getByTestId(`dia-2026-10-${dia}`));
       };
 
@@ -275,8 +275,8 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
         expect(screen.getByText('18/10/2026')).toBeOnTheScreen();
 
         expect(screen.getByText('Resultados (1)')).toBeOnTheScreen();
-        expect(screen.getByText('Módulo: Pedir más')).toBeOnTheScreen();
-        expect(screen.queryByText('Módulo: El Espejo')).toBeNull();
+        expect(screen.getByText('Pedir más')).toBeOnTheScreen();
+        expect(screen.queryByText('El Espejo')).toBeNull();
       });
 
       it('solo con la fecha «Desde» el periodo queda abierto por el otro lado', async () => {
@@ -286,7 +286,7 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
 
         expect(screen.getByText('20/10/2026')).toBeOnTheScreen();
         expect(screen.getByText('Resultados (1)')).toBeOnTheScreen();
-        expect(screen.getByText('Módulo: El Espejo')).toBeOnTheScreen();
+        expect(screen.getByText('El Espejo')).toBeOnTheScreen();
       });
 
       it('un periodo sin evaluaciones da 0 resultados y «Limpiar fechas» los devuelve todos', async () => {
@@ -312,7 +312,7 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
         await abrirPorFecha();
         await fireEvent.press(screen.getByTestId('campo-fecha-inicio'));
 
-        expect(screen.getByText('noviembre de 2026')).toBeOnTheScreen();
+        expect(screen.getByText('Noviembre 2026')).toBeOnTheScreen();
         expect(screen.getByTestId('dia-2026-11-11')).toBeEnabled(); // hoy sí
         expect(screen.getByTestId('dia-2026-11-12')).toBeDisabled(); // mañana no
         expect(screen.getByTestId('mes-siguiente')).toBeDisabled();
@@ -321,7 +321,7 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
         await fireEvent.press(screen.getByTestId('mes-siguiente'));
 
         expect(screen.getAllByText('dd/mm/aaaa')).toHaveLength(2); // nada elegido
-        expect(screen.getByText('noviembre de 2026')).toBeOnTheScreen(); // no se movió
+        expect(screen.getByText('Noviembre 2026')).toBeOnTheScreen(); // no se movió
       });
 
       it('«Hasta» no admite días anteriores a «Desde»', async () => {
@@ -344,7 +344,7 @@ describe('Búsqueda de Feedbacks (Vista Familia)', () => {
 
         await fireEvent.press(screen.getByTestId('campo-fecha-inicio'));
         // Con «Hasta» elegido, el calendario de «Desde» se abre en el mes de «Hasta»
-        expect(screen.getByText('octubre de 2026')).toBeOnTheScreen();
+        expect(screen.getByText('Octubre 2026')).toBeOnTheScreen();
         expect(screen.getByTestId('dia-2026-10-16')).toBeDisabled();
         expect(screen.getByTestId('dia-2026-10-15')).toBeEnabled();
         expect(screen.getByTestId('mes-siguiente')).toBeDisabled();

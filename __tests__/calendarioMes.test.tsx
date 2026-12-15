@@ -7,7 +7,7 @@ describe('CalendarioMes', () => {
   it('febrero de 2026 ofrece los días 1 a 28 y no el 29, el 30 ni el 31', async () => {
     await render(<CalendarioMes valor={null} mesInicial={new Date(2026, 1, 1)} onElegir={jest.fn()} />);
 
-    expect(screen.getByText('febrero de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Febrero 2026')).toBeOnTheScreen();
     expect(screen.getByTestId('dia-2026-02-01')).toBeOnTheScreen();
     expect(screen.getByTestId('dia-2026-02-28')).toBeOnTheScreen();
     expect(screen.queryByTestId('dia-2026-02-29')).toBeNull();
@@ -60,14 +60,14 @@ describe('CalendarioMes', () => {
       />,
     );
 
-    expect(screen.getByText('diciembre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Diciembre 2026')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('mes-siguiente'));
-    expect(screen.getByText('enero de 2027')).toBeOnTheScreen();
+    expect(screen.getByText('Enero 2027')).toBeOnTheScreen();
     expect(screen.getByTestId('mes-siguiente')).toBeDisabled(); // febrero queda después de max
 
     await fireEvent.press(screen.getByTestId('mes-anterior'));
     await fireEvent.press(screen.getByTestId('mes-anterior'));
-    expect(screen.getByText('noviembre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Noviembre 2026')).toBeOnTheScreen();
     expect(screen.getByTestId('mes-anterior')).toBeDisabled(); // octubre queda antes de min
   });
 
@@ -113,7 +113,7 @@ describe('CalendarioMes', () => {
     expect(onElegir).toHaveBeenCalledTimes(1);
   });
 
-  it('en el día elegido el punto es blanco con el borde de su color, para que se vea sobre el fondo azul', async () => {
+  it('en el día elegido el punto es blanco con el borde de su color, para que se vea sobre el fondo amarillo', async () => {
     await render(
       <CalendarioMes
         valor={new Date(2026, 10, 3)}
@@ -130,8 +130,8 @@ describe('CalendarioMes', () => {
     );
 
     // Día elegido: relleno blanco, borde del color de cada tipo (se sigue distinguiendo el verde del azul)
-    expect(screen.getByTestId('marca-2026-11-03-feedback')).toHaveStyle({ backgroundColor: '#fff', borderColor: '#2e9e4f' });
-    expect(screen.getByTestId('marca-2026-11-03-enviada')).toHaveStyle({ backgroundColor: '#fff', borderColor: '#1f78d1' });
+    expect(screen.getByTestId('marca-2026-11-03-feedback')).toHaveStyle({ backgroundColor: '#FFFFFF', borderColor: '#2e9e4f' });
+    expect(screen.getByTestId('marca-2026-11-03-enviada')).toHaveStyle({ backgroundColor: '#FFFFFF', borderColor: '#1f78d1' });
     // Resto de días: punto lleno del color de su tipo
     expect(screen.getByTestId('marca-2026-11-05-feedback')).toHaveStyle({ backgroundColor: '#2e9e4f' });
   });

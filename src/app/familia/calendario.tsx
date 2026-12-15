@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { obtenerTodosLosPacientes } from '../../services/tareasService';
 import {
   PracticaFamilia,
@@ -17,20 +18,29 @@ import {
 } from '../../services/hitosCalendarioService';
 import { aTextoISO, formatearFecha, inicioDelDia, textoLargoDeFecha } from '../../services/calendarioService';
 import { insigniasPorDia } from '../../services/rachaService';
+import { patronDeModuloOAzar } from '../../services/inicioFamiliaService';
+import { PantallaFamilia } from '../../components/kairos/PantallaFamilia';
+import { PATRONES_VECTOR } from '../../components/kairos/BloquesInicioFamilia';
+import { ESTILO_ESTADO } from '../../components/kairos/DetallePractica';
+import { useEsMovil } from '../../hooks/useEsMovil';
+import { colores, textos } from '../../tema/kairos';
 
 // UT 1404 · Calendario de hitos (familia): los días en que el paciente alcanzó un hito
 // (práctica «Con feedback») o envió una práctica que espera feedback.
 
+// Colores KAIRÓS de cada marca (los mismos tonos que los estados de las prácticas)
 const COLOR_MARCA: Record<TipoHito, string> = {
-  feedback: '#2e9e4f',
-  enviada: '#1f78d1',
-  vencida: '#d93025',
+  feedback: colores.verde,
+  enviada: colores.azul,
+  vencida: '#D93025', // el mismo rojo que el plazo vencido del calendario del inicio
 };
 // UT 1449: día en que la familia consiguió una insignia
-const COLOR_INSIGNIA = '#d4a017';
+const COLOR_INSIGNIA = colores.amarillo;
 
 export default function CalendarioHitosScreen() {
   const params = useLocalSearchParams<{ pacienteId?: string }>();
+  const router = useRouter();
+  const esMovil = useEsMovil();
 
   const [nombreNino, setNombreNino] = useState<string | null>(null);
   const [pacienteActual, setPacienteActual] = useState<string | null>(params.pacienteId || null);
@@ -118,171 +128,160 @@ export default function CalendarioHitosScreen() {
   const hitosDelDia = diaElegido ? porDia.get(aTextoISO(diaElegido)) ?? [] : [];
   const insigniasDelDia = diaElegido ? insignias.get(aTextoISO(diaElegido)) ?? [] : [];
 
+  const volver = () => {
+    if (router.canGoBack?.()) router.back();
+    else router.replace?.('/familia/tareas');
+  };
+
+  const leyenda: { color: string; texto: string }[] = [
+    { color: COLOR_MARCA.feedback, texto: 'Con feedback (hito alcanzado)' },
+    { color: COLOR_MARCA.enviada, texto: 'Enviada, a la espera de feedback' },
+    { color: COLOR_INSIGNIA, texto: 'Insignia conseguida' },
+    { color: COLOR_MARCA.vencida, texto: 'Plazo vencido (no realizada)' },
+  ];
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-      <View style={styles.cabecera}>
-        <Text style={styles.tituloPrincipal}>Calendario de hitos</Text>
-        <Text style={styles.subtitulo}>
-          {nombreNino ? `Hitos del paciente: ${nombreNino}` : 'Consulta los hitos del paciente'}
-        </Text>
-      </View>
+    <PantallaFamilia pestana="tareas" nombreCabecera={nombreNino} pacienteId={pacienteActual} onPulsarPestanaActiva={() => router.replace?.('/familia/tareas')}>
+      <View style={styles.pantalla}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={volver} style={styles.volver}>
+          <Text style={textos.cuerpoSemibold}>← Volver</Text>
+        </Pressable>
 
-      {cargando ? (
-        <ActivityIndicator size="large" color="#0050b3" style={{ marginVertical: 20 }} />
-      ) : error ? (
-        <View style={styles.tarjetaVacia}>
-          <Text style={styles.textoVacio}>No se han podido cargar las prácticas. Inténtalo de nuevo.</Text>
+        <View style={styles.introduccion}>
+          <Text accessibilityRole="header" style={esMovil ? textos.tituloMovil : textos.titulo}>
+            Calendario de hitos
+          </Text>
+          <Text style={textos.cuerpo}>
+            {nombreNino
+              ? `Los días en que ${nombreNino} alcanzó un hito, envió una práctica o consiguió una insignia.`
+              : 'Los días con hitos, prácticas enviadas e insignias.'}
+          </Text>
         </View>
-      ) : (
-        <>
-          <CalendarioMes
-            key={pacienteActual ?? 'sin-paciente'}
-            testID="calendario-hitos"
-            valor={diaElegido}
-            min={min}
-            max={max}
-            mesInicial={hoy}
-            marcas={marcas}
-            onElegir={setDiaElegido}
-          />
 
-          <View style={styles.leyenda}>
-            <View style={styles.itemLeyenda}>
-              <View style={[styles.puntoLeyenda, { backgroundColor: COLOR_MARCA.feedback }]} />
-              <Text style={styles.textoLeyenda}>Con feedback (hito alcanzado)</Text>
-            </View>
-            <View style={styles.itemLeyenda}>
-              <View style={[styles.puntoLeyenda, { backgroundColor: COLOR_MARCA.enviada }]} />
-              <Text style={styles.textoLeyenda}>Enviada, a la espera de feedback</Text>
-            </View>
-            <View style={styles.itemLeyenda}>
-              <View style={[styles.puntoLeyenda, { backgroundColor: COLOR_INSIGNIA }]} />
-              <Text style={styles.textoLeyenda}>Insignia conseguida</Text>
-            </View>
-            <View style={styles.itemLeyenda}>
-              <View style={[styles.puntoLeyenda, { backgroundColor: COLOR_MARCA.vencida }]} />
-              <Text style={styles.textoLeyenda}>Plazo vencido (no realizada)</Text>
-            </View>
+        {cargando ? (
+          <ActivityIndicator size="large" color={colores.amarillo} style={styles.cargando} />
+        ) : error ? (
+          <View style={styles.tarjeta}>
+            <Text style={[textos.cuerpo, styles.textoError]}>No se han podido cargar las prácticas. Inténtalo de nuevo.</Text>
           </View>
-
-          {porDia.size === 0 ? (
-            <View style={styles.tarjetaVacia}>
-              <Text testID="texto-sin-hitos" style={styles.textoVacio}>
-                Todavía no hay hitos ni prácticas enviadas para este paciente.
-              </Text>
+        ) : (
+          <View style={[styles.columnas, esMovil && styles.columnasMovil]}>
+            {/* Calendario y leyenda */}
+            <View style={[styles.columnaCalendario, esMovil && styles.columnaCalendarioMovil]}>
+              <CalendarioMes
+                key={pacienteActual ?? 'sin-paciente'}
+                testID="calendario-hitos"
+                valor={diaElegido}
+                min={min}
+                max={max}
+                mesInicial={hoy}
+                marcas={marcas}
+                onElegir={setDiaElegido}
+              />
+              <View style={styles.leyenda}>
+                {leyenda.map(({ color, texto }) => (
+                  <View key={texto} style={styles.itemLeyenda}>
+                    <View style={[styles.puntoLeyenda, { backgroundColor: color }]} />
+                    <Text style={textos.cuerpo}>{texto}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
-          ) : diaElegido === null ? (
-            <Text style={styles.textoAyuda}>Pulsa un día marcado para ver sus prácticas.</Text>
-          ) : (
-            <View testID="practicas-del-dia">
-              <Text style={styles.tituloDia}>{`Prácticas del ${textoLargoDeFecha(diaElegido)}`}</Text>
-              {/* UT 1449: insignias conseguidas ese día */}
-              {insigniasDelDia.map((insignia) => (
-                <View key={insignia.clave} style={styles.tarjetaInsignia} testID="tarjeta-dia-insignia">
-                  <Text style={styles.tituloInsignia}>{`Insignia conseguida: ${insignia.titulo}`}</Text>
-                  <Text style={styles.descripcionInsignia}>{insignia.descripcion}</Text>
-                </View>
-              ))}
-              {hitosDelDia.length === 0 && insigniasDelDia.length > 0 ? null : hitosDelDia.length === 0 ? (
-                <View style={styles.tarjetaVacia}>
-                  <Text testID="texto-dia-sin-practicas" style={styles.textoVacio}>
-                    Este día no hay prácticas.
+
+            {/* Lo que pasó el día elegido */}
+            <View style={styles.columnaDia}>
+              {porDia.size === 0 ? (
+                <View style={styles.tarjeta}>
+                  <Text testID="texto-sin-hitos" style={[textos.cuerpo, styles.secundario]}>
+                    Todavía no hay hitos ni prácticas enviadas para este paciente.
                   </Text>
                 </View>
+              ) : diaElegido === null ? (
+                <View style={styles.tarjeta}>
+                  <Text style={[textos.cuerpo, styles.secundario]}>Pulsa un día marcado para ver sus prácticas.</Text>
+                </View>
               ) : (
-                hitosDelDia.map(({ practica, tipo, fecha }) => (
-                  <View key={practica.id} style={styles.tarjetaPractica} testID="tarjeta-dia-practica">
-                    <View style={styles.cabeceraPractica}>
-                      <Text style={styles.tituloModulo}>
-                        Módulo: {practica.modulos?.titulo || 'Módulo asignado'}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.badge,
-                          tipo === 'feedback'
-                            ? styles.badgeFeedback
-                            : tipo === 'vencida'
-                            ? styles.badgeVencida
-                            : styles.badgeEnviada,
-                        ]}
-                      >
-                        {tipo === 'vencida' ? 'Plazo vencido' : textoEstado(practica.estado)}
+                <View testID="practicas-del-dia" style={styles.listaDia}>
+                  <Text style={textos.tituloSeccion}>{`Prácticas del ${textoLargoDeFecha(diaElegido)}`}</Text>
+                  {/* UT 1449: insignias conseguidas ese día */}
+                  {insigniasDelDia.map((insignia) => (
+                    <View key={insignia.clave} style={styles.tarjetaInsignia} testID="tarjeta-dia-insignia">
+                      <Text style={textos.cuerpoGrande}>{`Insignia conseguida: ${insignia.titulo}`}</Text>
+                      <Text style={textos.cuerpo}>{insignia.descripcion}</Text>
+                    </View>
+                  ))}
+                  {hitosDelDia.length === 0 && insigniasDelDia.length > 0 ? null : hitosDelDia.length === 0 ? (
+                    <View style={styles.tarjeta}>
+                      <Text testID="texto-dia-sin-practicas" style={[textos.cuerpo, styles.secundario]}>
+                        Este día no hay prácticas.
                       </Text>
                     </View>
-                    <Text style={styles.fechaHito}>
-                      {tipo === 'feedback'
-                        ? 'Evaluado el '
-                        : tipo === 'vencida'
-                        ? 'Plazo vencido el '
-                        : 'Enviada el '}
-                      {formatearFecha(fecha)}
-                    </Text>
-                    {tipo === 'feedback' && practica.feedback && (
-                      <FeedbackDePractica feedback={practica.feedback} />
-                    )}
-                  </View>
-                ))
+                  ) : (
+                    hitosDelDia.map(({ practica, tipo, fecha }) => {
+                      const tituloModulo = practica.modulos?.titulo || 'Módulo asignado';
+                      const patron = patronDeModuloOAzar(practica.modulos?.id ?? practica.id, practica.modulos?.titulo ?? '');
+                      const tono = ESTILO_ESTADO[tipo === 'feedback' ? 'feedback' : tipo === 'vencida' ? 'vencida' : 'enviada'];
+                      return (
+                        <View key={practica.id} style={styles.tarjeta} testID="tarjeta-dia-practica">
+                          <View style={styles.filaPractica}>
+                            <View style={styles.patron}>
+                              <Image source={PATRONES_VECTOR[patron]} style={styles.patron} contentFit="cover" />
+                            </View>
+                            <View style={styles.textosPractica}>
+                              <View style={styles.cabeceraPractica}>
+                                <Text style={[textos.cuerpoGrande, styles.flex]} numberOfLines={2}>
+                                  {tituloModulo}
+                                </Text>
+                                <View style={[styles.pastilla, { backgroundColor: tono.fondo }]}>
+                                  <Text style={[styles.textoPastilla, { color: tono.texto }]}>
+                                    {tipo === 'vencida' ? 'Plazo vencido' : textoEstado(practica.estado)}
+                                  </Text>
+                                </View>
+                              </View>
+                              <Text style={textos.cuerpo}>
+                                {tipo === 'feedback' ? 'Evaluado el ' : tipo === 'vencida' ? 'Plazo vencido el ' : 'Enviada el '}
+                                {formatearFecha(fecha)}
+                              </Text>
+                            </View>
+                          </View>
+                          {tipo === 'feedback' && practica.feedback ? <FeedbackDePractica feedback={practica.feedback} /> : null}
+                        </View>
+                      );
+                    })
+                  )}
+                </View>
               )}
             </View>
-          )}
-        </>
-      )}
-    </ScrollView>
+          </View>
+        )}
+      </View>
+    </PantallaFamilia>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f7fa' },
-  contentContainer: { padding: 16, paddingBottom: 40 },
-  cabecera: { marginBottom: 8 },
-  tituloPrincipal: { fontSize: 22, fontWeight: 'bold', color: '#1F5C8C', marginBottom: 4 },
-  subtitulo: { fontSize: 14, color: '#666' },
-  leyenda: { marginTop: 12, marginBottom: 16, gap: 6, alignSelf: 'center' },
-  itemLeyenda: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  flex: { flex: 1 },
+  pantalla: { gap: 24 },
+  volver: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 12 },
+  introduccion: { gap: 12 },
+  cargando: { marginVertical: 20 },
+  columnas: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  columnasMovil: { flexDirection: 'column', alignItems: 'stretch' },
+  columnaCalendario: { width: 420, gap: 16 },
+  columnaCalendarioMovil: { width: '100%' },
+  columnaDia: { flex: 1, gap: 16, width: '100%' },
+  leyenda: { gap: 10, padding: 20, borderRadius: 24, backgroundColor: colores.blanco },
+  itemLeyenda: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   puntoLeyenda: { width: 10, height: 10, borderRadius: 5 },
-  textoLeyenda: { fontSize: 12, color: '#555' },
-  textoAyuda: { fontSize: 13, color: '#777', textAlign: 'center', fontStyle: 'italic' },
-  tituloDia: { fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 12 },
-  tarjetaVacia: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 20,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  textoVacio: { fontSize: 14, color: '#777', textAlign: 'center', fontStyle: 'italic' },
-  tarjetaPractica: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 14,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    elevation: 1,
-  },
-  cabeceraPractica: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  tituloModulo: { fontSize: 15, fontWeight: 'bold', color: '#1F5C8C' },
-  badge: { fontSize: 11, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
-  badgeFeedback: { color: '#1b6b36', backgroundColor: '#e3f5e8' },
-  badgeEnviada: { color: '#0050b3', backgroundColor: '#e6f7ff' },
-  badgeVencida: { color: '#b71c1c', backgroundColor: '#fdecea' },
-  fechaHito: { fontSize: 12, color: '#666', marginBottom: 8 },
-  tarjetaInsignia: {
-    backgroundColor: '#fffbe6',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#ffe58f',
-  },
-  tituloInsignia: { fontSize: 14, fontWeight: 'bold', color: '#874d00' },
-  descripcionInsignia: { fontSize: 12, color: '#666', marginTop: 2 },
+  listaDia: { gap: 16 },
+  tarjeta: { gap: 16, padding: 24, borderRadius: 16, backgroundColor: colores.blanco },
+  tarjetaInsignia: { gap: 4, padding: 24, borderRadius: 16, backgroundColor: colores.amarilloSuave },
+  filaPractica: { flexDirection: 'row', gap: 16 },
+  patron: { width: 56, height: 56, borderRadius: 10, overflow: 'hidden' },
+  textosPractica: { flex: 1, gap: 8 },
+  cabeceraPractica: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  pastilla: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  textoPastilla: { ...textos.micro, fontSize: 13 },
+  secundario: { color: colores.grisOscuro },
+  textoError: { color: '#B71C1C' },
 });

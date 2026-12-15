@@ -57,17 +57,19 @@ describe('UT 1401 · Repetir una práctica (panel de la familia)', () => {
 
   it('PA-3: «Repetir práctica» aparece en las prácticas Enviada y Con feedback, no en la Pendiente', async () => {
     await render(<InicioFamilia />);
-    await screen.findByText('Prácticas de Daniel');
+    await screen.findByTestId('lista-mis-tareas');
 
     // UT 1764: cada práctica se abre en su pantalla; «← Mis tareas» vuelve a la lista
     await fireEvent.press(screen.getByText('Pendiente'));
     expect(screen.queryByText('Repetir práctica')).toBeNull();
     await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
 
+    await fireEvent.press(screen.getByTestId('pestana-tareas-enviadas'));
     await fireEvent.press(screen.getByText('Enviada'));
     expect(screen.getByText('Repetir práctica')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
 
+    await fireEvent.press(screen.getByTestId('pestana-tareas-feedback'));
     await fireEvent.press(screen.getByText('Con feedback'));
     expect(screen.getByText('Repetir práctica')).toBeOnTheScreen();
   });
@@ -76,7 +78,8 @@ describe('UT 1401 · Repetir una práctica (panel de la familia)', () => {
     'PA-1: al repetir una práctica «%s» se abre la nueva «Pendiente», lista para grabar el clip',
     async (estado) => {
       await render(<InicioFamilia />);
-      await screen.findByText('Prácticas de Daniel');
+      await screen.findByTestId('lista-mis-tareas');
+      await fireEvent.press(screen.getByTestId(estado === 'Enviada' ? 'pestana-tareas-enviadas' : 'pestana-tareas-feedback'));
       await fireEvent.press(screen.getByText(estado));
       // Antes de repetir, la práctica abierta ya está enviada: no hay dónde enviar un clip
       expect(screen.queryByText('Enviar evidencia')).toBeNull();

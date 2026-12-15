@@ -138,10 +138,10 @@ describe('UT 1353 · Aprobar o editar el resumen antes de enviarlo', () => {
 
     // Antes de la aprobación
     const { rerender } = await render(<FeedbackDePractica feedback={feedbackAntes} />);
-    expect(await screen.findByText('Escuchar evaluación del terapeuta')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Escuchar la nota de voz')).toBeOnTheScreen();
     expect(screen.queryByText(/Solo lo señala de vez en cuando/)).toBeNull();
     expect(screen.queryByText(/No se lo des en cuanto lo señale/)).toBeNull();
-    expect(screen.queryByText('Transcripción de la nota de voz:')).toBeNull();
+    expect(screen.queryByText(TRANSCRIPCION_IA)).toBeNull();
 
     // Después de que Elena corrija y apruebe
     const feedbackDespues = {
@@ -152,11 +152,10 @@ describe('UT 1353 · Aprobar o editar el resumen antes de enviarlo', () => {
     };
     await rerender(<FeedbackDePractica feedback={feedbackDespues} />);
 
-    expect(await screen.findByText('Escuchar evaluación del terapeuta')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Escuchar la nota de voz')).toBeOnTheScreen();
     expect(screen.getByText(/No se lo des en cuanto lo señale/)).toBeOnTheScreen();
     expect(screen.queryByText(/Solo lo señala de vez en cuando/)).toBeNull();
-    // La transcripción aparte, también corregida
-    expect(screen.getByText('Transcripción de la nota de voz:')).toBeOnTheScreen();
+    // La transcripción, también corregida
     expect(screen.getByText(TRANSCRIPCION_CORREGIDA)).toBeOnTheScreen();
     expect(screen.queryByText(TRANSCRIPCION_IA)).toBeNull();
   });

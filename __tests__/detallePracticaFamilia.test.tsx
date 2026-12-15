@@ -86,7 +86,7 @@ const PRACTICAS = [PENDIENTE, ENVIADA, CON_FEEDBACK];
 const abrirLista = async (practicas: PracticaFamilia[] = PRACTICAS) => {
   obtenerPracticasDelPaciente.mockResolvedValue(practicas);
   await render(<InicioFamilia />);
-  await screen.findByText('Prácticas de Paciente');
+  await screen.findByTestId('lista-mis-tareas');
 };
 
 describe('UT 1764 · Pantalla de una práctica', () => {
@@ -103,7 +103,7 @@ describe('UT 1764 · Pantalla de una práctica', () => {
 
     // La pantalla de la práctica sustituye a la lista, con «Tarea» como pestaña abierta
     expect(screen.getByTestId('detalle-practica')).toBeOnTheScreen();
-    expect(screen.queryByText('Prácticas de Paciente')).toBeNull();
+    expect(screen.queryByTestId('lista-mis-tareas')).toBeNull();
     expect(screen.getByTestId('pestana-practica-tarea').props.accessibilityState.selected).toBe(true);
     expect(screen.getByTestId('pestana-practica-feedback').props.accessibilityState.selected).toBe(false);
 
@@ -114,8 +114,8 @@ describe('UT 1764 · Pantalla de una práctica', () => {
     expect(screen.getByText('Escuchar instrucciones')).toBeOnTheScreen();
 
     // Tarea: adjuntar o grabar el vídeo y enviar (sin vídeo, todavía no se puede)
-    expect(screen.getByText('📁 Seleccionar archivo/vídeo')).toBeOnTheScreen();
-    expect(screen.getByText('🎥 Grabar')).toBeOnTheScreen();
+    expect(screen.getByText('Adjuntar archivo')).toBeOnTheScreen();
+    expect(screen.getByText('Grabar vídeo')).toBeOnTheScreen();
     expect(screen.getByTestId('boton-enviar-evidencia')).toBeDisabled();
   });
 
@@ -130,10 +130,10 @@ describe('UT 1764 · Pantalla de una práctica', () => {
       .mockResolvedValueOnce(PRACTICAS)
       .mockResolvedValue([{ ...PENDIENTE, estado: 'completada', fecha_envio: '2026-11-06T10:00:00Z' }, ENVIADA, CON_FEEDBACK]);
     await render(<InicioFamilia />);
-    await screen.findByText('Prácticas de Paciente');
+    await screen.findByTestId('lista-mis-tareas');
 
     await fireEvent.press(screen.getByText('Pendiente'));
-    await fireEvent.press(screen.getByText('📁 Seleccionar archivo/vídeo'));
+    await fireEvent.press(screen.getByText('Adjuntar archivo'));
     expect(await screen.findByText('prueba.mp4')).toBeOnTheScreen();
     expect(screen.getByTestId('boton-enviar-evidencia')).toBeEnabled();
     // Lo que la familia le cuenta a la terapeuta (opcional) viaja con el vídeo
@@ -147,13 +147,14 @@ describe('UT 1764 · Pantalla de una práctica', () => {
     expect(await screen.findByText(/Práctica enviada/)).toBeOnTheScreen();
     expect(screen.getByTestId('detalle-practica')).toBeOnTheScreen();
     expect(screen.queryByText('Enviar evidencia')).toBeNull();
-    expect(screen.queryByText('📁 Seleccionar archivo/vídeo')).toBeNull();
-    expect(screen.queryByText('🎥 Grabar')).toBeNull();
+    expect(screen.queryByText('Adjuntar archivo')).toBeNull();
+    expect(screen.queryByText('Grabar vídeo')).toBeNull();
   });
 
   it('PA-3: con feedback nuevo, «Feedback» lleva un indicador que se quita al abrir la pestaña', async () => {
     await abrirLista();
 
+    await fireEvent.press(screen.getByTestId('pestana-tareas-feedback'));
     await fireEvent.press(screen.getByText('Con feedback'));
 
     // Se abre en «Tarea»: el feedback no se ve, pero se avisa de que hay uno nuevo
@@ -178,6 +179,7 @@ describe('UT 1764 · Pantalla de una práctica', () => {
     };
     await abrirLista([PENDIENTE, conBorrador, CON_FEEDBACK]);
 
+    await fireEvent.press(screen.getByTestId('pestana-tareas-enviadas'));
     await fireEvent.press(screen.getByText('Enviada'));
     await fireEvent.press(screen.getByTestId('pestana-practica-feedback'));
 
@@ -189,11 +191,27 @@ describe('UT 1764 · Pantalla de una práctica', () => {
   it('cada estado se ve diferenciado en la tarjeta del material', async () => {
     await abrirLista();
 
-    for (const estado of ['Pendiente', 'Enviada', 'Con feedback']) {
+    for (const [estado, pestana] of [
+      ['Pendiente', 'pendientes'],
+      ['Enviada', 'enviadas'],
+      ['Con feedback', 'feedback'],
+    ]) {
+      await fireEvent.press(screen.getByTestId(`pestana-tareas-${pestana}`));
       await fireEvent.press(screen.getByText(estado));
       expect(screen.getByTestId('estado-practica')).toHaveTextContent(estado);
       await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
     }
+  });
+
+  it('con una práctica abierta, pulsar «Mis tareas» en la barra vuelve a la lista', async () => {
+    await abrirLista();
+    await fireEvent.press(screen.getByText('Pendiente'));
+    expect(screen.getByTestId('detalle-practica')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByTestId('pestana-familia-tareas'));
+
+    expect(await screen.findByTestId('lista-mis-tareas')).toBeOnTheScreen();
+    expect(screen.queryByTestId('detalle-practica')).toBeNull();
   });
 
   it('«← Mis tareas» vuelve a la lista de prácticas', async () => {
@@ -203,7 +221,7 @@ describe('UT 1764 · Pantalla de una práctica', () => {
 
     await fireEvent.press(screen.getByTestId('volver-a-mis-tareas'));
 
-    expect(await screen.findByText('Prácticas de Paciente')).toBeOnTheScreen();
+    expect(await screen.findByTestId('lista-mis-tareas')).toBeOnTheScreen();
     expect(screen.queryByTestId('detalle-practica')).toBeNull();
   });
 

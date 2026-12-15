@@ -11,7 +11,7 @@ export type PestanaPractica = 'tarea' | 'feedback';
 export type TonoEstado = 'pendiente' | 'enviada' | 'feedback' | 'vencida';
 
 // Estados diferenciados por color y por texto (nunca solo por color)
-const ESTILO_ESTADO: Record<TonoEstado, { fondo: string; texto: string }> = {
+export const ESTILO_ESTADO: Record<TonoEstado, { fondo: string; texto: string }> = {
   pendiente: { fondo: colores.blanco, texto: colores.negro },
   enviada: { fondo: colores.azul, texto: colores.negro },
   feedback: { fondo: colores.verdeOscuro, texto: colores.blanco },
@@ -31,6 +31,7 @@ export const DetallePractica = ({
   material,
   tarea,
   feedback,
+  pestanaInicial = 'tarea',
 }: {
   titulo: string;
   subtitulo?: string;
@@ -42,11 +43,13 @@ export const DetallePractica = ({
   material: React.ReactNode;
   tarea: React.ReactNode;
   feedback: React.ReactNode;
+  // Desde «Último feedback» de «Mis tareas» se abre directamente en «Feedback»
+  pestanaInicial?: PestanaPractica;
 }) => {
   const { width } = useWindowDimensions();
   const dosColumnas = width >= ANCHO_DOS_COLUMNAS;
-  const [pestana, setPestana] = useState<PestanaPractica>('tarea');
-  const [feedbackVisto, setFeedbackVisto] = useState(false);
+  const [pestana, setPestana] = useState<PestanaPractica>(pestanaInicial);
+  const [feedbackVisto, setFeedbackVisto] = useState(pestanaInicial === 'feedback');
 
   const mostrarIndicador = feedbackNuevo && !feedbackVisto;
   const estadoEstilo = ESTILO_ESTADO[tonoEstado];

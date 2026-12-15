@@ -40,7 +40,7 @@ const FLECHA_VERDE: ImageSource = require('../../../assets/kairos/flecha-modulo.
 const FLECHA_NEGRA: ImageSource = require('../../../assets/kairos/flecha-modulo-hover.svg');
 
 // Patrones vectoriales SVG sin pérdida de calidad a cualquier tamaño (evitan el pixelado de los PNG 225×225)
-const PATRONES_VECTOR: Record<PatronModulo, ImageSource> = {
+export const PATRONES_VECTOR: Record<PatronModulo, ImageSource> = {
   'intencion-comunicativa': require('../../../assets/kairos/patron-intencion-comunicativa-vector.svg'),
   'reloj-de-la-calma': require('../../../assets/kairos/patron-reloj-de-la-calma-vector.svg'),
   'el-espejo': require('../../../assets/kairos/patron-el-espejo-vector.svg'),
@@ -426,7 +426,7 @@ export const AgendaFamilia = ({
       : eventosDiaElegido > 0
       ? `${fechaDiaMes(diaElegido)} · ${eventosDiaElegido} ${eventosDiaElegido === 1 ? 'actividad' : 'actividades'}`
       : `${fechaDiaMes(diaElegido)} · ${pendientesOrdenadas.length} ${
-          pendientesOrdenadas.length === 1 ? 'quehacer pendiente' : 'quehaceres pendientes'
+          pendientesOrdenadas.length === 1 ? 'tarea pendiente' : 'tareas pendientes'
         }`;
 
   return (

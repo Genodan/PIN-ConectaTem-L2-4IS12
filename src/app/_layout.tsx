@@ -21,8 +21,8 @@ export default function RootLayout() {
           <Stack.Screen name="familia/index" options={{ title: 'Inicio', headerShown: false }} />
           <Stack.Screen name="familia/tareas" options={{ title: 'Mis tareas', headerShown: false }} />
           <Stack.Screen name="familia/mensajes" options={{ title: 'Mi terapeuta', headerShown: false }} />
-          <Stack.Screen name="familia/buscar" options={{ title: 'Buscar feedbacks', headerLeft: () => <FlechaVolver /> }} />
-          <Stack.Screen name="familia/calendario" options={{ title: 'Calendario de hitos', headerLeft: () => <FlechaVolver /> }} />
+          <Stack.Screen name="familia/buscar" options={{ title: 'Buscar feedbacks', headerShown: false }} />
+          <Stack.Screen name="familia/calendario" options={{ title: 'Calendario de hitos', headerShown: false }} />
           {/* Nueva interfaz de la terapeuta: cabecera y barra de navegación propias, sin la del navegador */}
           <Stack.Screen name="terapeuta/index" options={{ title: 'Inicio', headerShown: false }} />
           <Stack.Screen name="terapeuta/pacientes" options={{ title: 'Pacientes', headerShown: false }} />

@@ -12,8 +12,9 @@ jest.mock('expo-audio', () => ({
 }));
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({ pacienteId: 'paciente-a' }),
 }));
 
@@ -128,16 +129,23 @@ describe('Calendario de hitos (UT 1404)', () => {
     await screen.findByTestId('calendario-hitos');
   };
 
+  it('pulsar «Mis tareas» en la barra (la pestaña activa) vuelve a la lista de Mis tareas', async () => {
+    await render(<CalendarioHitosScreen />);
+    await screen.findByTestId('calendario-hitos');
+    await fireEvent.press(screen.getByTestId('pestana-familia-tareas'));
+    expect(mockReplace).toHaveBeenCalledWith('/familia/tareas');
+  });
+
   it('el panel de la familia tiene el botón que lleva al calendario del paciente', async () => {
     await render(<InicioFamilia />);
-    await fireEvent.press(await screen.findByText('📅 Calendario de hitos'));
+    await fireEvent.press(await screen.findByText('Calendario de hitos'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/familia/calendario', params: { pacienteId: 'paciente-a' } });
   });
 
   it('abre en el mes actual, con una marca verde por hito y azul por práctica enviada', async () => {
     await abrir();
 
-    expect(screen.getByText('noviembre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Noviembre 2026')).toBeOnTheScreen();
     expect(screen.getByTestId('marca-2026-11-01-feedback')).toBeOnTheScreen();
     expect(screen.getByTestId('marca-2026-11-03-feedback')).toBeOnTheScreen();
     expect(screen.getByTestId('marca-2026-11-05-enviada')).toBeOnTheScreen();
@@ -165,7 +173,7 @@ describe('Calendario de hitos (UT 1404)', () => {
     const tarjetas = screen.getAllByTestId('tarjeta-dia-practica');
     expect(tarjetas).toHaveLength(3);
     // El más reciente primero
-    expect(within(tarjetas[0]).getByText('Módulo: El Reloj de la Calma')).toBeOnTheScreen();
+    expect(within(tarjetas[0]).getByText('El Reloj de la Calma')).toBeOnTheScreen();
     expect(within(tarjetas[0]).getByText('Tercer feedback del 3 de noviembre')).toBeOnTheScreen();
     expect(within(tarjetas[1]).getByText('Segundo feedback del 3 de noviembre')).toBeOnTheScreen();
     expect(within(tarjetas[2]).getByText('Primer feedback del 3 de noviembre')).toBeOnTheScreen();
@@ -179,7 +187,7 @@ describe('Calendario de hitos (UT 1404)', () => {
 
     const tarjetas = screen.getAllByTestId('tarjeta-dia-practica');
     expect(tarjetas).toHaveLength(1);
-    expect(within(tarjetas[0]).getByText('Módulo: Pedir más')).toBeOnTheScreen();
+    expect(within(tarjetas[0]).getByText('Pedir más')).toBeOnTheScreen();
     expect(within(tarjetas[0]).getByText('Enviada')).toBeOnTheScreen();
     expect(within(tarjetas[0]).getByText('Enviada el 05/11/2026')).toBeOnTheScreen();
   });
@@ -196,15 +204,15 @@ describe('Calendario de hitos (UT 1404)', () => {
     await abrir();
 
     await fireEvent.press(screen.getByTestId('mes-anterior'));
-    expect(screen.getByText('octubre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Octubre 2026')).toBeOnTheScreen();
     expect(screen.getByTestId('marca-2026-10-26-feedback')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId('mes-anterior'));
-    expect(screen.getByText('septiembre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Septiembre 2026')).toBeOnTheScreen();
     expect(screen.getByTestId('marca-2026-09-28-feedback')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId('mes-siguiente'));
-    expect(screen.getByText('octubre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Octubre 2026')).toBeOnTheScreen();
   });
 
   it('no se puede ir antes del mes de la primera práctica ni después del mes actual', async () => {
@@ -216,7 +224,7 @@ describe('Calendario de hitos (UT 1404)', () => {
 
     await fireEvent.press(screen.getByTestId('mes-anterior'));
     await fireEvent.press(screen.getByTestId('mes-anterior'));
-    expect(screen.getByText('septiembre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Septiembre 2026')).toBeOnTheScreen();
     // Septiembre es el mes del primer hito: no hay anterior
     expect(screen.getByTestId('mes-anterior')).toBeDisabled();
     expect(screen.getByTestId('mes-siguiente')).toBeEnabled();
@@ -226,7 +234,7 @@ describe('Calendario de hitos (UT 1404)', () => {
     mockObtenerPracticas.mockResolvedValue([practicasDePrueba[0], practicasDePrueba[1]]);
     await abrir();
 
-    expect(screen.getByText('noviembre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Noviembre 2026')).toBeOnTheScreen();
     expect(screen.queryByTestId('marca-2026-11-03-feedback')).toBeNull();
   });
 
@@ -262,7 +270,7 @@ describe('Calendario de hitos (UT 1404)', () => {
     mockObtenerPracticas.mockResolvedValue([]);
     await abrir();
 
-    expect(screen.getByText('noviembre de 2026')).toBeOnTheScreen();
+    expect(screen.getByText('Noviembre 2026')).toBeOnTheScreen();
     expect(screen.getByTestId('texto-sin-hitos')).toHaveTextContent(
       'Todavía no hay hitos ni prácticas enviadas para este paciente.',
     );

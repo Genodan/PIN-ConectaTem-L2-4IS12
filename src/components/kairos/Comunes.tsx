@@ -16,6 +16,7 @@ export const VentanaKairos = ({
   acciones,
   onCerrar,
   testID,
+  cerrarAlPulsarFuera = true,
   children,
 }: {
   visible: boolean;
@@ -25,11 +26,15 @@ export const VentanaKairos = ({
   acciones?: React.ReactNode; // botones extra de la cabecera (p. ej. flechas)
   onCerrar: () => void;
   testID?: string;
+  // Si es false, pulsar fuera de la ventana no la cierra (p. ej. mientras se graba un vídeo)
+  cerrarAlPulsarFuera?: boolean;
   children: React.ReactNode;
 }) => (
   <Modal visible={visible} transparent animationType="fade" onRequestClose={onCerrar}>
     <View style={estilos.fondo}>
-      <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={`Cerrar «${titulo}»`} onPress={onCerrar} />
+      {cerrarAlPulsarFuera ? (
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={`Cerrar «${titulo}»`} onPress={onCerrar} />
+      ) : null}
       <View style={estilos.ventana} accessibilityViewIsModal testID={testID}>
         <View style={estilos.cabecera}>
           {icono}

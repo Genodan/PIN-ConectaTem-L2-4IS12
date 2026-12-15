@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { Chat } from '../../components/Chat';
 import { PantallaFamilia } from '../../components/kairos/PantallaFamilia';
 import { useSesionFamiliaOpcional } from '../../sesion/SesionFamilia';
 import { ConversacionesDeLaFamilia, obtenerConversacionesDeLaFamilia } from '../../services/mensajesService';
-import { textos } from '../../tema/kairos';
+import { colores, textos } from '../../tema/kairos';
 import { useEsMovil } from '../../hooks/useEsMovil';
 
 // UT 1095 · Mensajes de la familia con su terapeuta (pestaña «Mi terapeuta» en la interfaz KAIRÓS).
@@ -35,20 +36,24 @@ export default function MensajesFamiliaScreen() {
   return (
     <PantallaFamilia pestana="terapeuta" pacienteId={pacienteId ?? null}>
       <View style={styles.contenido}>
-        <Text style={esMovil ? textos.tituloMovil : textos.titulo}>Mi terapeuta</Text>
+        <View style={styles.introduccion}>
+          <Text accessibilityRole="header" style={esMovil ? textos.tituloMovil : textos.titulo}>
+            Mi terapeuta
+          </Text>
+          <Text style={textos.cuerpo}>Para dudas cortas sobre las prácticas.</Text>
+        </View>
 
         {!pacienteId ? (
-          <Text style={styles.vacio}>Elige primero una familia en el panel.</Text>
+          <Text style={[textos.cuerpo, styles.secundario]}>Elige primero una familia en el panel.</Text>
         ) : error ? (
-          <Text style={styles.error}>{error}</Text>
+          <Text style={[textos.cuerpo, styles.error]}>{error}</Text>
         ) : !conversaciones ? (
-          <ActivityIndicator size="large" color="#0050b3" style={{ marginTop: 30 }} />
+          <ActivityIndicator size="large" color={colores.amarillo} style={styles.cargando} />
         ) : (
           <>
             {conversaciones.actual ? (
-              <View style={styles.tarjeta}>
-                <Text style={styles.titulo}>{`Mensajes con ${conversaciones.actual.nombre}`}</Text>
-                <Text style={styles.subtitulo}>Para dudas cortas sobre las prácticas.</Text>
+              <View style={[styles.tarjeta, esMovil && styles.tarjetaMovil]}>
+                <Text style={textos.tituloSeccion}>{`Mensajes con ${conversaciones.actual.nombre}`}</Text>
                 <Chat
                   pacienteId={pacienteId}
                   terapeutaId={conversaciones.actual.terapeutaId}
@@ -57,31 +62,42 @@ export default function MensajesFamiliaScreen() {
                 />
               </View>
             ) : (
-              <Text style={styles.vacio}>Todavía no tenéis terapeuta asignada.</Text>
+              <Text style={[textos.cuerpo, styles.secundario]}>Todavía no tenéis terapeuta asignada.</Text>
             )}
 
             {conversaciones.anteriores.length > 0 && (
               <View style={styles.anteriores}>
-                <Text style={styles.tituloAnteriores}>Conversaciones anteriores</Text>
-                {conversaciones.anteriores.map((t) => (
-                  <View key={t.terapeutaId} style={styles.tarjeta}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setAnteriorAbierta(anteriorAbierta === t.terapeutaId ? null : t.terapeutaId)}
-                    >
-                      <Text style={styles.nombreAnterior}>{t.nombre}</Text>
-                    </Pressable>
-                    {anteriorAbierta === t.terapeutaId && (
-                      <Chat
-                        pacienteId={pacienteId}
-                        terapeutaId={t.terapeutaId}
-                        autor="paciente"
-                        nombreOtro={t.nombre}
-                        soloLectura
-                      />
-                    )}
-                  </View>
-                ))}
+                <Text style={textos.tituloSeccion}>Conversaciones anteriores</Text>
+                {conversaciones.anteriores.map((t) => {
+                  const abierta = anteriorAbierta === t.terapeutaId;
+                  return (
+                    <View key={t.terapeutaId} style={[styles.tarjeta, esMovil && styles.tarjetaMovil]}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: abierta }}
+                        accessibilityLabel={`${abierta ? 'Ocultar' : 'Ver'} la conversación con ${t.nombre}`}
+                        style={styles.filaAnterior}
+                        onPress={() => setAnteriorAbierta(abierta ? null : t.terapeutaId)}
+                      >
+                        <Text style={[textos.cuerpoGrande, styles.flex]}>{t.nombre}</Text>
+                        <Image
+                          source={require('../../../assets/kairos/desplegar.svg')}
+                          style={[styles.iconoDesplegar, abierta && styles.girado]}
+                          contentFit="contain"
+                        />
+                      </Pressable>
+                      {abierta && (
+                        <Chat
+                          pacienteId={pacienteId}
+                          terapeutaId={t.terapeutaId}
+                          autor="paciente"
+                          nombreOtro={t.nombre}
+                          soloLectura
+                        />
+                      )}
+                    </View>
+                  );
+                })}
               </View>
             )}
           </>
@@ -92,13 +108,16 @@ export default function MensajesFamiliaScreen() {
 }
 
 const styles = StyleSheet.create({
-  contenido: { gap: 16 },
-  tarjeta: { backgroundColor: '#fff', borderRadius: 16, padding: 18, borderWidth: 1, borderColor: '#e2e8f0', gap: 8 },
-  titulo: { fontSize: 18, fontWeight: 'bold', color: '#1F5C8C' },
-  subtitulo: { fontSize: 13, color: '#666' },
-  anteriores: { gap: 10 },
-  tituloAnteriores: { fontSize: 15, fontWeight: 'bold', color: '#555' },
-  nombreAnterior: { fontSize: 15, fontWeight: 'bold', color: '#333' },
-  vacio: { fontStyle: 'italic', color: '#666', textAlign: 'center', marginTop: 30 },
-  error: { color: '#a8071a', fontWeight: 'bold', textAlign: 'center', marginTop: 30 },
+  flex: { flex: 1 },
+  contenido: { gap: 24 },
+  introduccion: { gap: 12 },
+  tarjeta: { gap: 24, padding: 24, borderRadius: 24, backgroundColor: colores.blanco },
+  tarjetaMovil: { padding: 16 },
+  anteriores: { gap: 16 },
+  filaAnterior: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 44 },
+  iconoDesplegar: { width: 42, height: 42 },
+  girado: { transform: [{ rotate: '180deg' }] },
+  secundario: { color: colores.grisOscuro },
+  error: { color: '#B71C1C' },
+  cargando: { marginTop: 30 },
 });

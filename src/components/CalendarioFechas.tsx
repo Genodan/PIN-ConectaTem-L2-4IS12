@@ -11,6 +11,8 @@ import {
   semanasDelMes,
   textoLargoDeFecha,
 } from '../services/calendarioService';
+import { colores, fuentes, textos } from '../tema/kairos';
+import { useEsMovil } from '../hooks/useEsMovil';
 
 // UT 1585 · Elegir las fechas del periodo con un calendario.
 // Solo ofrece días reales, y desactiva los que quedan fuera de [min, max].
@@ -39,7 +41,7 @@ export function CampoFecha({ etiqueta, testID, valor, abierto, onPress }: CampoF
         <Text style={valor ? styles.textoCampo : styles.textoCampoVacio}>
           {valor ? formatearFecha(valor) : 'dd/mm/aaaa'}
         </Text>
-        <Text style={styles.iconoCampo}>📅</Text>
+        <Text style={[styles.iconoCampo, abierto && styles.iconoGirado]}>▾</Text>
       </TouchableOpacity>
     </View>
   );
@@ -78,6 +80,7 @@ export function CalendarioMes({
   onElegir,
   testID = 'calendario',
 }: CalendarioMesProps) {
+  const esMovil = useEsMovil();
   const base = mesInicial ?? valor ?? max ?? new Date();
   const [vista, setVista] = useState({ anio: base.getFullYear(), mes: base.getMonth() });
 
@@ -96,28 +99,30 @@ export function CalendarioMes({
   return (
     <View style={styles.calendario} testID={testID}>
       <View style={styles.cabeceraMes}>
+        <Text testID="calendario-mes" style={styles.tituloMes}>
+          {`${NOMBRES_MESES[vista.mes].charAt(0).toUpperCase()}${NOMBRES_MESES[vista.mes].slice(1)} ${vista.anio}`}
+        </Text>
         <TouchableOpacity
           testID="mes-anterior"
           accessibilityRole="button"
           accessibilityLabel="Mes anterior"
           disabled={anteriorDeshabilitado}
           onPress={() => irAMes(-1)}
-          style={styles.flechaMes}
+          hitSlop={8}
+          style={[styles.flechaMes, esMovil && styles.flechaMesMovil, anteriorDeshabilitado && styles.flechaDeshabilitada]}
         >
-          <Text style={[styles.textoFlecha, anteriorDeshabilitado && styles.textoDeshabilitado]}>‹</Text>
+          <Text style={styles.textoFlecha}>‹</Text>
         </TouchableOpacity>
-        <Text testID="calendario-mes" style={styles.tituloMes}>
-          {`${NOMBRES_MESES[vista.mes]} de ${vista.anio}`}
-        </Text>
         <TouchableOpacity
           testID="mes-siguiente"
           accessibilityRole="button"
           accessibilityLabel="Mes siguiente"
           disabled={siguienteDeshabilitado}
           onPress={() => irAMes(1)}
-          style={styles.flechaMes}
+          hitSlop={8}
+          style={[styles.flechaMes, esMovil && styles.flechaMesMovil, siguienteDeshabilitado && styles.flechaDeshabilitada]}
         >
-          <Text style={[styles.textoFlecha, siguienteDeshabilitado && styles.textoDeshabilitado]}>›</Text>
+          <Text style={styles.textoFlecha}>›</Text>
         </TouchableOpacity>
       </View>
 
@@ -175,7 +180,7 @@ export function CalendarioMes({
                         style={[
                           styles.marca,
                           elegido
-                            ? [styles.marcaSobreElegido, { backgroundColor: '#fff', borderColor: marca.color }]
+                            ? [styles.marcaSobreElegido, { backgroundColor: colores.blanco, borderColor: marca.color }]
                             : { backgroundColor: marca.color },
                         ]}
                       />
@@ -191,142 +196,68 @@ export function CalendarioMes({
   );
 }
 
+// Estilo KAIRÓS: el mismo calendario que el del inicio de la familia (tarjeta blanca, día elegido en amarillo)
 const styles = StyleSheet.create({
-  columnaFecha: {
-    flex: 1,
-  },
-  labelFecha: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#555',
-    marginBottom: 4,
-  },
+  columnaFecha: { flex: 1, gap: 8 },
+  labelFecha: { ...textos.cuerpoSemibold },
   campo: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    minHeight: 52,
+    paddingHorizontal: 14,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderColor: colores.gris,
+    backgroundColor: colores.blanco,
   },
-  campoAbierto: {
-    borderColor: '#1F5C8C',
-    borderWidth: 2,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-  },
-  textoCampo: {
-    fontSize: 14,
-    color: '#333',
-  },
-  textoCampoVacio: {
-    fontSize: 14,
-    color: '#aaa',
-  },
-  iconoCampo: {
-    fontSize: 14,
-  },
+  campoAbierto: { borderColor: colores.verde, borderWidth: 2, paddingHorizontal: 13 },
+  textoCampo: { ...textos.cuerpo },
+  textoCampoVacio: { ...textos.cuerpo, color: colores.grisOscuro },
+  iconoCampo: { ...textos.cuerpo, fontSize: 16 },
+  iconoGirado: { transform: [{ rotate: '180deg' }] },
   calendario: {
     // En una ventana ancha (web) las celdas se estiraban demasiado: se limita el ancho y se centra
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 420,
     alignSelf: 'center',
-    marginTop: 12,
-    padding: 8,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#d9e2ec',
-    borderRadius: 8,
+    gap: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 20,
+    borderRadius: 28,
+    backgroundColor: colores.blanco,
   },
-  cabeceraMes: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
+  cabeceraMes: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  tituloMes: { ...textos.tituloSeccion, flex: 1, fontSize: 17, lineHeight: 24 },
   flechaMes: {
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    minWidth: 44,
-    minHeight: 44,
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colores.fondo,
   },
-  textoFlecha: {
-    fontSize: 22,
-    fontWeight: '600',
-    color: '#1F5C8C',
-  },
-  tituloMes: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#333',
-  },
-  fila: {
-    flexDirection: 'row',
-  },
-  inicialDia: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#80808a',
-    paddingVertical: 4,
-  },
+  flechaMesMovil: { width: 44, height: 44 },
+  flechaDeshabilitada: { opacity: 0.35 },
+  textoFlecha: { fontFamily: fuentes.bold, fontSize: 18, lineHeight: 20, color: colores.texto },
+  fila: { flexDirection: 'row', gap: 4 },
+  inicialDia: { ...textos.micro, flex: 1, textAlign: 'center', color: colores.diaSemana, paddingVertical: 4 },
   celda: {
     flex: 1,
     height: 44, // zona táctil de 44 px (UT 1797)
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
-    margin: 1,
   },
-  celdaReferencia: {
-    backgroundColor: '#d6e5ff',
-  },
-  celdaHoy: {
-    borderWidth: 1,
-    borderColor: '#1F5C8C',
-  },
-  celdaElegida: {
-    backgroundColor: '#1F5C8C',
-  },
-  textoDia: {
-    fontSize: 14,
-    color: '#212626',
-  },
-  textoReferencia: {
-    color: '#0d4099',
-    fontWeight: 'bold',
-  },
-  textoElegido: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-  textoDeshabilitado: {
-    color: '#bebec6',
-  },
-  marcas: {
-    position: 'absolute',
-    bottom: 2,
-    flexDirection: 'row',
-    gap: 3,
-  },
-  marca: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#fff',
-  },
-  // En el día elegido (fondo azul oscuro) el punto es blanco con el borde del color de su tipo: así se distingue
-  marcaSobreElegido: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    borderWidth: 2,
-  },
+  celdaReferencia: { backgroundColor: colores.amarilloSuave },
+  celdaHoy: { borderWidth: 1, borderColor: colores.amarillo },
+  celdaElegida: { backgroundColor: colores.amarillo },
+  textoDia: { ...textos.cuerpo, color: colores.texto },
+  textoReferencia: { fontFamily: fuentes.semibold },
+  textoElegido: { fontFamily: fuentes.bold },
+  textoDeshabilitado: { color: colores.gris },
+  marcas: { position: 'absolute', bottom: 4, flexDirection: 'row', gap: 3 },
+  marca: { width: 6, height: 6, borderRadius: 3 },
+  // En el día elegido (fondo amarillo) el punto es blanco con el borde del color de su tipo: así se distingue
+  marcaSobreElegido: { width: 8, height: 8, borderRadius: 4, borderWidth: 2 },
 });

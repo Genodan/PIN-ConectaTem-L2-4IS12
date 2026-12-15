@@ -82,7 +82,7 @@ describe('UT 1095 · La familia escribe a su terapeuta', () => {
     expect(await screen.findByText('Mensajes con Terapeuta actual')).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText('Escribe un mensaje'), '¿Podemos hacer la actividad con pompas de jabón?');
-    await fireEvent.press(screen.getByText('Enviar'));
+    await fireEvent.press(screen.getByLabelText('Enviar el mensaje'));
 
     expect(enviarMensaje).toHaveBeenCalledWith({
       pacienteId: 'paciente-1',
@@ -124,7 +124,7 @@ describe('UT 1095 · La familia escribe a su terapeuta', () => {
     await screen.findByText('Mensajes con Terapeuta actual');
 
     await fireEvent.changeText(screen.getByLabelText('Escribe un mensaje'), '    ');
-    await fireEvent.press(screen.getByText('Enviar'));
+    await fireEvent.press(screen.getByLabelText('Enviar el mensaje'));
 
     expect(enviarMensaje).not.toHaveBeenCalled();
     expect(screen.queryByTestId('mensaje-propio')).toBeNull();
@@ -148,7 +148,7 @@ describe('UT 1095 · La terapeuta escribe a una familia', () => {
     expect(await screen.findByText('Todavía no hay mensajes. Escribe a la familia de Paciente 1.')).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText('Escribe un mensaje'), 'Hola, recordad usar un juguete llamativo hoy.');
-    await fireEvent.press(screen.getByText('Enviar'));
+    await fireEvent.press(screen.getByLabelText('Enviar el mensaje'));
 
     expect(enviarMensaje).toHaveBeenCalledWith({
       pacienteId: 'paciente-1',
