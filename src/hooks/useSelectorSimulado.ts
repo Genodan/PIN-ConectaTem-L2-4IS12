@@ -1,9 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
+import { useEsMovil } from './useEsMovil';
 
 // Selectores de «Simulación de Login» (cambiar de familia o de terapeuta) ocultos para la demo.
 // Se muestran y se ocultan con un atajo de teclado en la web: Cmd+Ctrl+T en Mac (o Ctrl+Alt+T en Windows/Linux).
 // El estado es uno para toda la app, así que se mantiene al cambiar de pantalla.
+// En la versión móvil no se muestra nunca (allí no hay teclado y la demo se ve limpia).
 // Desaparecerá con el inicio de sesión de verdad (UT 1092).
 
 let visible = false;
@@ -39,6 +41,7 @@ const suscribir = (avisar: () => void) => {
 };
 
 export const useSelectorSimulado = (): boolean => {
+  const esMovil = useEsMovil();
   const mostrar = useSyncExternalStore(suscribir, () => visible, () => visible);
 
   useEffect(() => {
@@ -49,5 +52,5 @@ export const useSelectorSimulado = (): boolean => {
     };
   }, []);
 
-  return mostrar;
+  return mostrar && !esMovil;
 };
