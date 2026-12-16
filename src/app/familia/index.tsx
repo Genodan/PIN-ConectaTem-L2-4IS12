@@ -21,6 +21,7 @@ import {
 } from '../../services/inicioFamiliaService';
 import { colores, textos } from '../../tema/kairos';
 import { useEsMovil } from '../../hooks/useEsMovil';
+import { useSelectorSimulado } from '../../hooks/useSelectorSimulado';
 
 // Nueva interfaz (KAIRÓS) · Inicio de la familia (Figma: «INICIO - FAMILIA»).
 // El panel anterior de prácticas vive ahora en la pestaña «Mis tareas» (/familia/tareas)
@@ -29,6 +30,7 @@ export default function InicioFamilia() {
   const router = useRouter();
   const sesion = useSesionFamiliaOpcional();
   const esMovil = useEsMovil();
+  const mostrarSelector = useSelectorSimulado(); // oculto: Cmd+Ctrl+T lo muestra u oculta
   const { width } = useWindowDimensions();
   const esEscritorio = width >= 960;
 
@@ -118,7 +120,8 @@ export default function InicioFamilia() {
   return (
     <PantallaFamilia pestana="inicio" nombreCabecera={nombreCabecera} pacienteId={pacienteActual}>
       <View style={styles.pagina}>
-        {/* Selector de familia simulado (como en el inicio de la terapeuta) */}
+        {/* Selector de familia simulado (como en el inicio de la terapeuta). Oculto para la demo: Cmd+Ctrl+T */}
+        {mostrarSelector ? (
         <View style={styles.loginContainer}>
           <Text style={styles.tituloLogin}>¿Qué familia eres? (Simulación de Login)</Text>
           {cargandoPacientes ? (
@@ -143,6 +146,7 @@ export default function InicioFamilia() {
             </View>
           )}
         </View>
+        ) : null}
 
         {/* Saludo principal */}
         <View style={styles.saludo}>

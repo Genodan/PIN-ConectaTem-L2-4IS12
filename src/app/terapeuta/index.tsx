@@ -14,6 +14,7 @@ import {
 } from '../../components/kairos/BloquesInicioTerapeuta';
 import { NotasDelDia } from '../../components/kairos/NotasDelDia';
 import { useEsMovil } from '../../hooks/useEsMovil';
+import { useSelectorSimulado } from '../../hooks/useSelectorSimulado';
 import { useSesionTerapeuta } from '../../sesion/SesionTerapeuta';
 import {
   EvidenciaPorRevisar,
@@ -164,10 +165,12 @@ export default function InicioTerapeuta() {
   };
 
   const primerNombre = nombreActual?.split(' ')[0];
+  const mostrarSelector = useSelectorSimulado(); // oculto: Cmd+Ctrl+T lo muestra u oculta
 
   return (
     <PantallaTerapeuta pestana="inicio">
-      {/* «Login» simulado, como hasta ahora: elige quién eres */}
+      {/* «Login» simulado, como hasta ahora: elige quién eres. Oculto para la demo: Cmd+Ctrl+T */}
+      {mostrarSelector ? (
       <View style={styles.loginContainer}>
         <Text style={styles.tituloLogin}>¿Quién eres? (Simulación de Login)</Text>
         {cargando ? (
@@ -184,6 +187,7 @@ export default function InicioTerapeuta() {
           </View>
         )}
       </View>
+      ) : null}
 
       {/* Los bloques se componen de dos maneras: en escritorio, columna principal + columna lateral;
           en móvil, una sola columna en el orden del mockup (saludo, contadores, agenda, pacientes, evidencias). */}

@@ -23,6 +23,7 @@ import { patronDeModuloOAzar } from '../../services/inicioFamiliaService';
 import { PantallaFamilia } from '../../components/kairos/PantallaFamilia';
 import { PATRONES_VECTOR } from '../../components/kairos/BloquesInicioFamilia';
 import { useEsMovil } from '../../hooks/useEsMovil';
+import { useSelectorSimulado } from '../../hooks/useSelectorSimulado';
 import { colores, fuentes, textos } from '../../tema/kairos';
 
 // UT 1145 · «Buscar feedbacks» de la familia, con la interfaz KAIRÓS: en escritorio, los filtros a la izquierda
@@ -45,6 +46,7 @@ const Enlace = ({ texto, onPress }: { texto: string; onPress: () => void }) => (
 export default function BuscarFeedbacksScreen() {
   const router = useRouter();
   const esMovil = useEsMovil();
+  const mostrarSelector = useSelectorSimulado(); // oculto: Cmd+Ctrl+T lo muestra u oculta
   const params = useLocalSearchParams<{ pacienteId?: string }>();
 
   const [pacientes, setPacientes] = useState<any[]>([]);
@@ -185,8 +187,8 @@ export default function BuscarFeedbacksScreen() {
         <View style={[styles.columnas, esMovil && styles.columnasMovil]}>
           {/* Filtros */}
           <View style={[styles.columnaFiltros, esMovil && styles.columnaFiltrosMovil]}>
-            {/* Selector de paciente (simulación de login; se quitará con el login real) */}
-            {pacientes.length > 1 && (
+            {/* Selector de paciente (simulación de login; se quitará con el login real). Oculto para la demo: Cmd+Ctrl+T */}
+            {mostrarSelector && pacientes.length > 1 && (
               <View style={styles.campoBloque}>
                 <Text style={textos.cuerpoSemibold}>Paciente</Text>
                 <View style={styles.selector}>

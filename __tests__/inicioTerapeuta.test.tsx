@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import InicioTerapeuta from '../src/app/terapeuta/index';
 import { CalendarioInicio } from '../src/components/kairos/BloquesInicioTerapeuta';
 import { fechaLarga } from '../src/services/inicioTerapeutaService';
+import { alternarSelectorSimulado, ponerSelectorSimulado } from '../src/hooks/useSelectorSimulado';
 
 // Nueva interfaz · Inicio de la terapeuta (Figma «INICIO - TERAPEUTA»). Datos simulados e inventados.
 jest.setTimeout(30000);
@@ -61,6 +62,7 @@ jest.mock('../src/services/notasSesionService', () => ({
 import { horaDeSesion, obtenerSesionesDelDia, obtenerSesionesDelRango } from '../src/services/notasSesionService';
 
 beforeEach(() => {
+  ponerSelectorSimulado(false); // el selector simulado empieza oculto en cada prueba
   jest.clearAllMocks();
   mockRango = async () => [
     { empiezaEn: aLas(10), conNota: true },
@@ -89,11 +91,17 @@ const abrir = async () => {
 };
 
 describe('Nueva interfaz · Inicio de la terapeuta', () => {
-  it('saluda a la terapeuta y mantiene el «login» simulado de siempre', async () => {
+  it('saluda a la terapeuta; el «login» simulado está oculto y el atajo lo muestra y lo vuelve a ocultar', async () => {
     await abrir();
 
-    expect(screen.getByText('¿Quién eres? (Simulación de Login)')).toBeOnTheScreen();
     expect(screen.getAllByText('Terapeuta Uno').length).toBeGreaterThan(0); // cabecera
+    expect(screen.queryByText('¿Quién eres? (Simulación de Login)')).toBeNull();
+
+    await act(async () => alternarSelectorSimulado());
+    expect(screen.getByText('¿Quién eres? (Simulación de Login)')).toBeOnTheScreen();
+
+    await act(async () => alternarSelectorSimulado());
+    expect(screen.queryByText('¿Quién eres? (Simulación de Login)')).toBeNull();
   });
 
   it('«Hagamos memoria»: sesiones de hoy, evidencias por revisar y pacientes activos', async () => {

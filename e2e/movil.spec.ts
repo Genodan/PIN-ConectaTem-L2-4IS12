@@ -57,8 +57,9 @@ const comprobarPantalla = async (page: Page, nombre: string) => {
 
 test('la familia recorre sus pantallas en el móvil sin scroll horizontal', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('Entrar como familia').click();
-  await expect(page.getByText('¿Qué familia eres? (Simulación de Login)')).toBeVisible();
+  await page.getByLabel('Entrar como familia').click();
+  // El selector de «Simulación de Login» está oculto (Cmd+Ctrl+T): se espera al saludo
+  await expect(page.getByText('Hola, familia')).toBeVisible({ timeout: 15_000 });
   await comprobarPantalla(page, 'Familia · Inicio');
 
   // Menú flotante de abajo: Inicio · Mis tareas · Mi terapeuta
@@ -81,9 +82,9 @@ test('la familia recorre sus pantallas en el móvil sin scroll horizontal', asyn
 test('la terapeuta recorre sus pantallas en el móvil sin scroll horizontal', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/');
-  await page.getByText('Entrar como terapeuta').click();
+  await page.getByLabel('Entrar como terapeuta').click();
   // La pantalla de la terapeuta carga sus datos de Supabase antes de pintarse: se da más margen
-  await expect(page.getByText('¿Quién eres? (Simulación de Login)')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Hola, Javier')).toBeVisible({ timeout: 15_000 });
   await comprobarPantalla(page, 'Terapeuta · Inicio');
 
   // Menú flotante de abajo: Inicio · Pacientes · Módulos · Evidencias
