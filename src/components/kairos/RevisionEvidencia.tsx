@@ -82,6 +82,8 @@ export const RevisionEvidencia = ({ evidencia, onEnviado, hoy }: { evidencia: Ev
   const estadoGrabadora = useAudioRecorderState(grabadora);
   const grabando = estadoGrabadora.isRecording;
   const ocupado = fase !== 'listo' || grabando;
+  // PA de corregir práctica: sin feedback escrito o transcrito, el botón de enviar está desactivado
+  const sinFeedback = !texto.trim();
 
   // ---- Micrófono: grabar, y al parar, transcribir y resumir con la IA ----
   const grabar = async () => {
@@ -264,7 +266,7 @@ export const RevisionEvidencia = ({ evidencia, onEnviado, hoy }: { evidencia: Ev
                   <BotonPrincipal
                     testID="boton-enviar-feedback"
                     texto={fase === 'enviando' ? 'Enviando…' : 'Enviar feedback y marcar revisada'}
-                    desactivado={ocupado}
+                    desactivado={ocupado || sinFeedback}
                     onPress={enviar}
                   />
                 </>

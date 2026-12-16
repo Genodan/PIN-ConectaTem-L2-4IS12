@@ -208,11 +208,20 @@ describe('Corregir prácticas · dar feedback', () => {
     expect(panel().getByText(/Paciente #76366061/)).toBeOnTheScreen();
   });
 
-  it('PA-6: no se puede enviar un feedback vacío', async () => {
+  it('PA-6: con el feedback vacío el botón de enviar está desactivado y no se envía nada', async () => {
     await abrir();
-    await fireEvent.press(screen.getByText('Enviar feedback y marcar revisada'));
-    expect(await screen.findByText('Escribe o graba el feedback para la familia.')).toBeOnTheScreen();
+    const boton = screen.getByTestId('boton-enviar-feedback');
+    expect(boton).toBeDisabled();
+    await fireEvent.press(boton);
     expect(enviarFeedback).not.toHaveBeenCalled();
+
+    // Solo espacios: sigue desactivado
+    await fireEvent.changeText(screen.getByTestId('texto-feedback'), '    ');
+    expect(screen.getByTestId('boton-enviar-feedback')).toBeDisabled();
+
+    // Al escribir algo se activa
+    await fireEvent.changeText(screen.getByTestId('texto-feedback'), 'Muy bien');
+    expect(screen.getByTestId('boton-enviar-feedback')).toBeEnabled();
   });
 
   const grabarYTranscribir = async (rerender: (ui: React.ReactElement) => Promise<void> | void) => {
